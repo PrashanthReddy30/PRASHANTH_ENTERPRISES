@@ -79,6 +79,7 @@ export function FinancePayrollManagement() {
   }, [permissions, userBranchScope, currentUser]);
 
   // Top Controls & Navigation State
+  const [deptModule, setDeptModule] = useState('payroll'); // 'financeDashboard' | 'payroll' | 'accounting' | 'bankingGl' | 'gstReports'
   const [selectedHub, setSelectedHub] = useState(authorizedHubs[0]?.id || 'ALL');
   const [selectedRunId, setSelectedRunId] = useState(storeData.payrollRuns?.[0]?.id || 'PR-2026-11');
   const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard' | 'salaryMaster' | 'payslips' | 'statutory' | 'claims'
@@ -442,6 +443,246 @@ export function FinancePayrollManagement() {
           </button>
         </div>
       )}
+
+      {/* FINANCE DEPARTMENT WORKSPACE MODULE SWITCHER */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-2 shadow-2xs flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            { id: 'financeDashboard', label: 'Finance Dashboard', icon: Building2 },
+            { id: 'payroll', label: 'Enterprise Payroll & Compensation', icon: DollarSign },
+            { id: 'accounting', label: 'Income, Expenses, Vendors & Receivables', icon: Receipt },
+            { id: 'bankingGl', label: 'Banking, Cash & General Ledger', icon: BookOpen },
+            { id: 'gstReports', label: 'GST, Reports, Approvals & Settings', icon: ShieldCheck }
+          ].map(mod => {
+            const ModIcon = mod.icon;
+            const active = deptModule === mod.id;
+            return (
+              <button
+                key={mod.id}
+                onClick={() => setDeptModule(mod.id)}
+                className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                  active
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                <ModIcon className={`h-3.5 w-3.5 ${active ? 'text-brand-300' : 'text-slate-400'}`} />
+                <span>{mod.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        <span className="px-3 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-800">
+          Finance Department Workspace
+        </span>
+      </div>
+
+      {/* FINANCE DASHBOARD MODULE */}
+      {deptModule === 'financeDashboard' && (
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+            <h2 className="text-xl font-extrabold text-slate-900">Finance Department Dashboard</h2>
+            <p className="text-xs text-slate-500 mt-1">
+              Consolidated corporate financial position across Hyderabad, Chennai, and Mumbai hubs.
+            </p>
+            <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                <p className="text-[10px] font-bold uppercase text-slate-500">Monthly Net Payroll Payable</p>
+                <p className="text-xl font-black text-slate-900 mt-1">{formatINR(summaryTotals.netPayable)}</p>
+                <button onClick={() => setDeptModule('payroll')} className="mt-2 text-[11px] font-bold text-brand-600 hover:underline">
+                  Open Payroll Engine →
+                </button>
+              </div>
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                <p className="text-[10px] font-bold uppercase text-slate-500">Corporate Bank & Cash Balance</p>
+                <p className="text-xl font-black text-emerald-700 mt-1">{formatINR(48500000)}</p>
+                <button onClick={() => setDeptModule('bankingGl')} className="mt-2 text-[11px] font-bold text-brand-600 hover:underline">
+                  View Bank & GL →
+                </button>
+              </div>
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                <p className="text-[10px] font-bold uppercase text-slate-500">Pending Employee Claims</p>
+                <p className="text-xl font-black text-amber-700 mt-1">
+                  {(storeData.reimbursementClaims || []).filter(c => c.status === 'Pending').length} Pending
+                </p>
+                <button onClick={() => { setDeptModule('payroll'); setActiveTab('claims'); }} className="mt-2 text-[11px] font-bold text-brand-600 hover:underline">
+                  Review Claims →
+                </button>
+              </div>
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                <p className="text-[10px] font-bold uppercase text-slate-500">Posted Journal Vouchers</p>
+                <p className="text-xl font-black text-indigo-700 mt-1">{(storeData.journalEntries || []).length} Balanced</p>
+                <button onClick={() => setDeptModule('bankingGl')} className="mt-2 text-[11px] font-bold text-brand-600 hover:underline">
+                  Inspect General Ledger →
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* INCOME, EXPENSES, VENDORS & RECEIVABLES MODULE */}
+      {deptModule === 'accounting' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+            <h3 className="text-base font-bold text-slate-900">Income Management & Customer Receivables</h3>
+            <div className="space-y-2.5 text-xs">
+              {[
+                { id: 'INV-2026-410', client: 'Deccan Manufacturing Ltd', due: '2026-12-05', amount: 1850000, status: 'Receivable' },
+                { id: 'INV-2026-408', client: 'Southern Grid Infra Pvt Ltd', due: '2026-11-30', amount: 2420000, status: 'Collected' },
+                { id: 'INV-2026-405', client: 'Western Logistics Corp', due: '2026-11-25', amount: 980000, status: 'Collected' }
+              ].map(inv => (
+                <div key={inv.id} className="rounded-xl bg-slate-50 border border-slate-200 p-3 flex items-center justify-between">
+                  <div>
+                    <p className="font-bold text-slate-900">{inv.client}</p>
+                    <p className="text-[10px] font-mono text-slate-500">{inv.id} • Due: {inv.due}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-extrabold text-slate-900">{formatINR(inv.amount)}</p>
+                    <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      inv.status === 'Collected' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
+                    }`}>{inv.status}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+            <h3 className="text-base font-bold text-slate-900">Expense & Vendor Management</h3>
+            <div className="space-y-2.5 text-xs">
+              {[
+                { id: 'VND-901', vendor: 'Hitec City Facility & Power Corp', category: 'Office Infrastructure', amount: 420000, status: 'Approved' },
+                { id: 'VND-902', vendor: 'AWS Cloud & Intranet Fiber', category: 'IT & Cloud Ops', amount: 285000, status: 'Paid' },
+                { id: 'VND-903', vendor: 'Matrix COSEC Biometric AMC', category: 'Hardware Maintenance', amount: 68000, status: 'Pending' }
+              ].map(v => (
+                <div key={v.id} className="rounded-xl bg-slate-50 border border-slate-200 p-3 flex items-center justify-between">
+                  <div>
+                    <p className="font-bold text-slate-900">{v.vendor}</p>
+                    <p className="text-[10px] text-slate-500">{v.id} • {v.category}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-extrabold text-slate-900">{formatINR(v.amount)}</p>
+                    <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      v.status === 'Paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
+                    }`}>{v.status}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* BANKING, CASH & GENERAL LEDGER MODULE */}
+      {deptModule === 'bankingGl' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+              <p className="text-[10px] font-bold uppercase text-slate-500">HDFC Corporate Operating A/C</p>
+              <p className="text-2xl font-black text-slate-900 mt-1">{formatINR(36400000)}</p>
+              <p className="text-[11px] text-emerald-600 font-semibold mt-1">Primary Payroll & Vendor Settlement</p>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+              <p className="text-[10px] font-bold uppercase text-slate-500">ICICI Statutory & Tax Escrow A/C</p>
+              <p className="text-2xl font-black text-slate-900 mt-1">{formatINR(11250000)}</p>
+              <p className="text-[11px] text-brand-600 font-semibold mt-1">PF / ESI / TDS / GST Reserve</p>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+              <p className="text-[10px] font-bold uppercase text-slate-500">Multi-Hub Petty Cash Imprest</p>
+              <p className="text-2xl font-black text-slate-900 mt-1">{formatINR(850000)}</p>
+              <p className="text-[11px] text-slate-500 font-semibold mt-1">HYD, CHE & MUM Hubs</p>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+            <h3 className="text-base font-bold text-slate-900">General Ledger — Double-Entry Journal Vouchers</h3>
+            <div className="space-y-4 text-xs">
+              {(storeData.journalEntries || []).map(j => (
+                <div key={j.id} className="rounded-xl border border-slate-200 overflow-hidden">
+                  <div className="bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
+                    <span className="font-mono font-bold text-brand-700">{j.id} • {j.type} ({j.date})</span>
+                    <span className="rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-[10px] font-bold">
+                      Dr {formatINR(j.totalDebit)} = Cr {formatINR(j.totalCredit)}
+                    </span>
+                  </div>
+                  <div className="p-4">
+                    <p className="text-slate-600 mb-2 italic">{j.narration}</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {j.lines.map((l, idx) => (
+                        <div key={idx} className="flex justify-between rounded bg-slate-50 px-3 py-1.5">
+                          <span className="font-semibold text-slate-800">{l.type}: {l.account}</span>
+                          <span className="font-mono font-bold">{formatINR(l.amount)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* GST, FINANCIAL REPORTS, APPROVALS & SETTINGS MODULE */}
+      {deptModule === 'gstReports' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+            <h3 className="text-base font-bold text-slate-900">GST & Tax Compliance (GSTR-1 / GSTR-3B)</h3>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+                <p className="text-[10px] font-bold uppercase text-slate-500">Output GST Liability</p>
+                <p className="text-lg font-black text-slate-900 mt-1">{formatINR(945000)}</p>
+              </div>
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+                <p className="text-[10px] font-bold uppercase text-slate-500">Eligible Input Tax Credit (ITC)</p>
+                <p className="text-lg font-black text-emerald-700 mt-1">{formatINR(284000)}</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2 pt-2">
+              <button onClick={() => handleExportCsv('PE_Financial_Trial_Balance')} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700">
+                Export Financial Report (CSV)
+              </button>
+              <button onClick={() => { setDeptModule('payroll'); setActiveTab('statutory'); setShowStatutoryEditModal(true); }} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
+                Finance & Statutory Settings
+              </button>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+            <h3 className="text-base font-bold text-slate-900">Finance Approvals Queue</h3>
+            <p className="text-xs text-slate-500">
+              Pending Payroll Authorizations & Employee Expense Reimbursements requiring Finance Manager sign-off.
+            </p>
+            <div className="space-y-2 text-xs">
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 flex items-center justify-between">
+                <div>
+                  <p className="font-bold text-slate-900">Monthly Payroll Authorization ({activeRun.period})</p>
+                  <p className="text-[10px] text-slate-500">Status: {activeReview?.status || activeRun.status}</p>
+                </div>
+                <button onClick={() => { setDeptModule('payroll'); setShowWizardModal(true); }} className="rounded-lg bg-brand-600 px-3 py-1.5 text-[11px] font-bold text-white">
+                  Open Approval Wizard
+                </button>
+              </div>
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 flex items-center justify-between">
+                <div>
+                  <p className="font-bold text-slate-900">Pending Reimbursement Claims</p>
+                  <p className="text-[10px] text-slate-500">
+                    {(storeData.reimbursementClaims || []).filter(c => c.status === 'Pending').length} pending claim(s)
+                  </p>
+                </div>
+                <button onClick={() => { setDeptModule('payroll'); setActiveTab('claims'); }} className="rounded-lg bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white">
+                  Review Claims
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* EXISTING ENTERPRISE PAYROLL & COMPENSATION MANAGEMENT WORKSPACE (100% INTACT) */}
+      {deptModule === 'payroll' && (
+      <>
 
       {/* 1. ENTERPRISE HEADER */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
@@ -1431,6 +1672,8 @@ export function FinancePayrollManagement() {
           )}
         </div>
       </div>
+      </>
+      )}
 
       {/* ==================================================================== */}
       {/* MODAL 1: 9-STEP RUN MONTHLY PAYROLL & ACCOUNTING WIZARD              */}
