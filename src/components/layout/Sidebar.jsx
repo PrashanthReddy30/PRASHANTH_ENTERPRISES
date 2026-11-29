@@ -67,17 +67,24 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
     } else {
       navItems = [];
     }
+  } else if (roleTier === 'Finance') {
+    // -----------------------------------------------------------------------
+    // B1. FINANCE EMPLOYEE UNIFIED PORTAL: 5 ESS Sections + Finance Department
+    // -----------------------------------------------------------------------
+    sectionTitle = 'Employee & Finance Hub';
+    navItems = [
+      { name: 'Home', path: '/home', icon: Home, description: 'Overview & Celebrations' },
+      { name: 'Me', path: '/me', icon: UserCheck, description: 'Profile, Attendance & Leave' },
+      { name: 'Inbox', path: '/inbox', icon: Inbox, badge: totalPending, badgeColor: 'bg-rose-500 text-white', description: 'Pending Tasks' },
+      { name: 'My Finances', path: '/finance', icon: Wallet, description: 'Personal Salary & Taxes' },
+      { name: 'Organisation', path: '/org', icon: Building2, description: 'Directory & Policies' },
+      { name: 'Finance Department', path: '/finance-hub/payroll', icon: DollarSign, description: 'Enterprise Payroll & Accounting' }
+    ];
   } else if (isHrRoute) {
     // -----------------------------------------------------------------------
-    // B. HR ADMIN PORTAL (/hr/*): Strictly HR/Finance/Manager icons by role
+    // B2. HR ADMIN PORTAL (/hr/*): Strictly HR/Manager icons by role
     // -----------------------------------------------------------------------
-    if (roleTier === 'Finance') {
-      sectionTitle = 'Finance & Payroll Hub';
-      navItems = [
-        { name: 'Payroll & Compensation', path: '/finance-hub/payroll', icon: DollarSign, description: 'Disbursement & Compensation' },
-        { name: 'Financial Audit Logs', path: '/hr/reports', icon: FileText, description: 'Financial Reports & Logs' }
-      ];
-    } else if (roleTier === 'Manager') {
+    if (roleTier === 'Manager') {
       sectionTitle = 'Manager Controls';
       navItems = [
         { name: 'Team Attendance', path: '/hr/attendance', icon: Clock, description: 'Live Biometric Console' },
