@@ -29,6 +29,14 @@ import HrSettings from './pages/hr/HrSettings';
 import CelebrationAutomation from './pages/hr/CelebrationAutomation';
 import NewEmployeeOnboarding from './pages/hr/NewEmployeeOnboarding';
 import OnboardingTrackingDashboard from './pages/hr/OnboardingTrackingDashboard';
+import {
+  DocumentCollectionPage,
+  AppointmentLettersPage,
+  AgreementsPoliciesPage,
+  EmployeeAcceptancePage,
+  JoiningConfirmationPage,
+  OnboardingHistoryPage
+} from './pages/hr/OnboardingWorkspacePages';
 import EmployeeOnboardingPortal from './pages/portal/EmployeeOnboardingPortal';
 
 // Global Admin Module
