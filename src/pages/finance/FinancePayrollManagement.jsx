@@ -446,8 +446,8 @@ export function FinancePayrollManagement() {
       )}
 
       {/* FINANCE DEPARTMENT WORKSPACE MODULE SWITCHER */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-2 shadow-2xs flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-2xs flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1">
           {[
             { id: 'financeDashboard', label: 'Finance Dashboard', icon: Building2 },
             { id: 'payroll', label: 'Enterprise Payroll & Compensation', icon: DollarSign },
@@ -461,7 +461,7 @@ export function FinancePayrollManagement() {
               <button
                 key={mod.id}
                 onClick={() => setDeptModule(mod.id)}
-                className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                   active
                     ? 'bg-slate-900 text-white shadow-xs'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -473,7 +473,7 @@ export function FinancePayrollManagement() {
             );
           })}
         </div>
-        <span className="px-3 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-800">
+        <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-800">
           Finance Department Workspace
         </span>
       </div>
