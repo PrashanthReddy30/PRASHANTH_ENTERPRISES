@@ -89,34 +89,42 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
     }
   } else if (roleTier === 'Finance') {
     // -----------------------------------------------------------------------
-    // B1. FINANCE EMPLOYEE UNIFIED PORTAL: 5 ESS Sections + Finance Department
+    // B1. FINANCE EMPLOYEE UNIFIED PORTAL: 5 ESS Sections + Finance Department + any Matrix-granted HR modules
     // -----------------------------------------------------------------------
     sectionTitle = 'Employee & Finance Hub';
     navItems = [
-      { name: 'Home', path: '/home', icon: Home, description: 'Overview & Celebrations' },
-      { name: 'Me', path: '/me', icon: UserCheck, description: 'Profile, Attendance & Leave' },
-      { name: 'Inbox', path: '/inbox', icon: Inbox, badge: totalPending, badgeColor: 'bg-rose-500 text-white', description: 'Pending Tasks' },
-      { name: 'My Finances', path: '/finance', icon: Wallet, description: 'Personal Salary & Taxes' },
-      { name: 'Organisation', path: '/org', icon: Building2, description: 'Directory & Policies' },
-      { name: 'Finance Department', path: '/finance-hub/payroll', icon: DollarSign, description: 'Enterprise Payroll & Accounting' }
-    ];
+      { name: 'Home', path: '/home', icon: Home, description: 'Overview & Celebrations', visible: true },
+      { name: 'Me', path: '/me', icon: UserCheck, description: 'Profile, Attendance & Leave', visible: true },
+      { name: 'Inbox', path: '/inbox', icon: Inbox, badge: totalPending, badgeColor: 'bg-rose-500 text-white', description: 'Pending Tasks', visible: true },
+      { name: 'My Finances', path: '/finance', icon: Wallet, description: 'Personal Salary & Taxes', visible: true },
+      { name: 'Organisation', path: '/org', icon: Building2, description: 'Directory & Policies', visible: true },
+      { name: 'Finance Department', path: '/finance-hub/payroll', icon: DollarSign, description: 'Enterprise Payroll & Accounting', visible: true },
+      { name: 'Employees', path: '/hr/employees', icon: Users, description: 'Directory', visible: permissions?.canManage('employees') || permissions?.getPermission?.(currentUser, 'viewEmployees') === 'Full' || permissions?.getPermission?.(currentUser, 'viewEmployees') === 'Branch' },
+      { name: 'Leaves', path: '/hr/leaves', icon: Calendar, badge: pendingLeaves, badgeColor: 'bg-amber-500 text-white', description: 'Leave Approvals', visible: permissions?.canApproveLeaves?.() },
+      { name: 'Onboarding Management', path: '/hr/onboarding-tracker', icon: UserCheck, badge: pendingOnboarding, badgeColor: 'bg-emerald-500 text-white', description: 'Lifecycle & Joining', children: onboardingSubItems, visible: permissions?.canManage('recruitment') },
+      { name: 'Audit Logs', path: '/hr/reports', icon: FileText, description: 'Audit & CSV Export', visible: permissions?.canView('audit') }
+    ].filter(item => item.visible !== false);
   } else if (roleTier === 'Manager') {
     // -----------------------------------------------------------------------
-    // B2. MANAGER PORTAL: Common Home & My Profile + ESS + Manager Controls
+    // B2. MANAGER PORTAL: Common Home & My Profile + ESS + Matrix-granted HR Controls
     // -----------------------------------------------------------------------
     sectionTitle = 'Manager Hub';
     navItems = [
-      { name: 'Home', path: '/home', icon: Home, description: 'Overview & Celebrations' },
-      { name: 'My Profile', path: '/me', icon: UserCheck, description: 'Profile, Attendance & Leave' },
-      { name: 'Inbox', path: '/inbox', icon: Inbox, badge: totalPending, badgeColor: 'bg-rose-500 text-white', description: 'Pending Tasks' },
-      { name: 'My Finances', path: '/finance', icon: Wallet, description: 'Summary, Payslips & Taxes' },
-      { name: 'Org', path: '/org', icon: Building2, description: 'Directory & Policies' },
-      { name: 'Team Attendance', path: '/hr/attendance', icon: Clock, description: 'Live Biometric Console' },
-      { name: 'Leave Approvals', path: '/hr/leaves', icon: CheckSquare, badge: pendingLeaves, badgeColor: 'bg-amber-500 text-white', description: 'Direct Reports Approvals' }
-    ];
+      { name: 'Home', path: '/home', icon: Home, description: 'Overview & Celebrations', visible: true },
+      { name: 'My Profile', path: '/me', icon: UserCheck, description: 'Profile, Attendance & Leave', visible: true },
+      { name: 'Inbox', path: '/inbox', icon: Inbox, badge: totalPending, badgeColor: 'bg-rose-500 text-white', description: 'Pending Tasks', visible: true },
+      { name: 'My Finances', path: '/finance', icon: Wallet, description: 'Summary, Payslips & Taxes', visible: true },
+      { name: 'Org', path: '/org', icon: Building2, description: 'Directory & Policies', visible: true },
+      { name: 'Employees', path: '/hr/employees', icon: Users, description: 'Directory', visible: permissions?.canView('employees') },
+      { name: 'Team Attendance', path: '/hr/attendance', icon: Clock, description: 'Live Biometric Console', visible: permissions?.canView('attendance') },
+      { name: 'Leave Approvals', path: '/hr/leaves', icon: CheckSquare, badge: pendingLeaves, badgeColor: 'bg-amber-500 text-white', description: 'Direct Reports Approvals', visible: permissions?.canView('leaves') },
+      { name: 'Onboarding Management', path: '/hr/onboarding-tracker', icon: UserCheck, badge: pendingOnboarding, badgeColor: 'bg-emerald-500 text-white', description: 'Lifecycle & Joining', children: onboardingSubItems, visible: permissions?.canManage('recruitment') },
+      { name: 'Payroll', path: '/hr/payroll', icon: DollarSign, description: 'Payroll Access', visible: permissions?.canView('payroll') && permissions?.hasPayrollAccess() },
+      { name: 'Audit Logs', path: '/hr/reports', icon: FileText, description: 'Audit Logs', visible: permissions?.canView('audit') }
+    ].filter(item => item.visible !== false);
   } else if (roleTier === 'Branch HR' || roleTier === 'Central HR' || roleTier === 'HR Admin' || isHrRoute) {
     // -----------------------------------------------------------------------
-    // B3. HR ADMIN PORTAL (Branch HR / Central HR): Common Home & My Profile + HR Modules
+    // B3. HR ADMIN PORTAL (Branch HR / Central HR): Common Home & My Profile + Matrix-Driven HR Modules
     // -----------------------------------------------------------------------
     sectionTitle = roleTier === 'Branch HR' ? `Branch HR (${currentUser?.branch || 'Hub'})` : 'HR Administration';
     navItems = [
@@ -133,17 +141,22 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
     ].filter(item => item.visible !== false);
   } else {
     // -----------------------------------------------------------------------
-    // C. EMPLOYEE SELF-SERVICE PORTAL (/home, /me, /inbox, /my-finances, /org):
-    // Show ONLY standard Employee icons. No HR/Admin icons here!
+    // C. EMPLOYEE SELF-SERVICE PORTAL + any Matrix-granted modules
     // -----------------------------------------------------------------------
     sectionTitle = 'Employee Self-Service';
     navItems = [
-      { name: 'Home', path: '/home', icon: Home, description: 'Overview & Celebrations' },
-      { name: 'Me', path: '/me', icon: UserCheck, description: 'Profile, Attendance & Leave' },
-      { name: 'Inbox', path: '/inbox', icon: Inbox, badge: totalPending, badgeColor: 'bg-rose-500 text-white', description: 'Pending Tasks' },
-      { name: 'My Finances', path: '/finance', icon: Wallet, description: 'Summary, Payslips & Taxes' },
-      { name: 'Org', path: '/org', icon: Building2, description: 'Directory & Policies' }
-    ];
+      { name: 'Home', path: '/home', icon: Home, description: 'Overview & Celebrations', visible: true },
+      { name: 'Me', path: '/me', icon: UserCheck, description: 'Profile, Attendance & Leave', visible: true },
+      { name: 'Inbox', path: '/inbox', icon: Inbox, badge: totalPending, badgeColor: 'bg-rose-500 text-white', description: 'Pending Tasks', visible: true },
+      { name: 'My Finances', path: '/finance', icon: Wallet, description: 'Summary, Payslips & Taxes', visible: true },
+      { name: 'Org', path: '/org', icon: Building2, description: 'Directory & Policies', visible: true },
+      { name: 'Employees', path: '/hr/employees', icon: Users, description: 'Directory', visible: permissions?.canManage('employees') || permissions?.getPermission?.(currentUser, 'viewEmployees') === 'Full' || permissions?.getPermission?.(currentUser, 'viewEmployees') === 'Branch' },
+      { name: 'Attendance', path: '/hr/attendance', icon: Clock, description: 'Attendance Logs', visible: permissions?.canManage('attendance') },
+      { name: 'Leaves', path: '/hr/leaves', icon: Calendar, badge: pendingLeaves, badgeColor: 'bg-amber-500 text-white', description: 'Leave Approvals', visible: permissions?.canApproveLeaves?.() },
+      { name: 'Onboarding Management', path: '/hr/onboarding-tracker', icon: UserCheck, badge: pendingOnboarding, badgeColor: 'bg-emerald-500 text-white', description: 'Lifecycle & Joining', children: onboardingSubItems, visible: permissions?.canManage('recruitment') },
+      { name: 'Payroll', path: '/hr/payroll', icon: DollarSign, description: 'Payroll Access', visible: permissions?.canView('payroll') && permissions?.hasPayrollAccess() },
+      { name: 'Audit Logs', path: '/hr/reports', icon: FileText, description: 'Audit Logs', visible: permissions?.canView('audit') }
+    ].filter(item => item.visible !== false);
   }
 
   const portalBadge = roleTier === 'Global Admin' || isGlobalAdminRoute
