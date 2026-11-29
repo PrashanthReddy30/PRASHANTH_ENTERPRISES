@@ -3941,14 +3941,18 @@ export class HrmDataEngine {
     const obCase = (this.data.onboardingCases || []).find(c => c.id === caseId);
     if (!obCase) throw new Error('Onboarding case not found.');
 
-    // Check if already an employee with this email or ID
-    const existing = this.data.employees.find(e => 
-      e.email === obCase.personal?.personalEmail || 
-      e.email === obCase.employment?.workEmail || 
-      e.employeeId === obCase.employment?.employeeId
-    );
+    // Idempotent duplicate prevention: check finalizedEmployeeId first, then email/employeeId
+    let createdEmployee = obCase.createdEmployeeId
+      ? this.data.employees.find(e => e.id === obCase.createdEmployeeId)
+      : null;
 
-    let createdEmployee = existing;
+    if (!createdEmployee) {
+      createdEmployee = this.data.employees.find(e =>
+        (obCase.personal?.personalEmail && e.personalEmail === obCase.personal.personalEmail) ||
+        (obCase.employment?.workEmail && e.email === obCase.employment.workEmail) ||
+        (obCase.employment?.employeeId && e.employeeId === obCase.employment.employeeId)
+      );
+    }
 
     if (!createdEmployee) {
       // Create employee in master workforce
@@ -3980,10 +3984,30 @@ export class HrmDataEngine {
         experience: obCase.previousEmployment,
         bankDetails: obCase.bank,
         emergencyContact: obCase.emergencyContact,
-        documents: obCase.documents
+        documents: obCase.documents,
+        biometricAccessEnabled: true,
+        portalAccessActive: true
       };
 
       createdEmployee = this.addEmployee(rawEmployee, hrUserId, hrUserName);
+    }
+
+    // Ensure Payroll Salary Structure record exists
+    if (!this.data.salaryStructures) this.data.salaryStructures = {};
+    if (!this.data.salaryStructures[createdEmployee.id]) {
+      const sal = obCase.salary || calculateSalaryBreakup(1800000);
+      this.data.salaryStructures[createdEmployee.id] = {
+        annualCtc: sal.annualCtc || 1800000,
+        basic: sal.basicSalary || 60000,
+        hra: sal.hra || 30000,
+        specialAllowance: sal.specialAllowance || 45000,
+        otherAllowance: sal.otherAllowances || 0,
+        gross: sal.monthlyGross || 150000,
+        pf: sal.employeePf || 1800,
+        pt: sal.professionalTax || 200,
+        tds: Math.round((sal.monthlyGross || 150000) * 0.05),
+        net: sal.netSalary || 135000
+      };
     }
 
     // Update candidate stage in recruitment if exists
@@ -3994,20 +4018,35 @@ export class HrmDataEngine {
       }
     }
 
-    obCase.status = 'Onboarding Completed';
-    obCase.completedAt = new Date().toISOString();
+    const nowIso = new Date().toISOString();
+    obCase.status = 'Joining Confirmed';
+    obCase.completedAt = obCase.completedAt || nowIso;
     obCase.createdEmployeeId = createdEmployee.id;
+    obCase.activation = {
+      portalAccessActive: true,
+      biometricAccessEnabled: true,
+      workEmail: createdEmployee.email,
+      employeeId: createdEmployee.employeeId || createdEmployee.id,
+      leavePolicyAssigned: obCase.employment?.leavePolicy || '12 CL / 10 SL / 18 PL',
+      activatedAt: nowIso,
+      instructions: `Sign in to Prashanth Enterprises Employee Portal using ${createdEmployee.email} (${createdEmployee.employeeId || createdEmployee.id}).`
+    };
+    obCase.archivedDocuments = {
+      appointmentLetterRef: obCase.appointmentLetter?.referenceNumber || null,
+      signedAt: obCase.signatures?.signedAt || nowIso,
+      agreementsSigned: obCase.selectedLetters || ['APPOINTMENT_LETTER', 'NDA', 'CODE_OF_CONDUCT']
+    };
 
     obCase.timeline.unshift({
-      action: 'ONBOARDING_COMPLETED',
+      action: 'JOINING_CONFIRMED',
       by: hrUserName,
-      timestamp: new Date().toISOString(),
-      note: `Onboarding completed successfully! Employee master profile activated (${createdEmployee.name} - ${createdEmployee.employeeId}).`
+      timestamp: nowIso,
+      note: `Joining confirmed! Employee profile, payroll record, leave policy, attendance access, and portal activation completed (${createdEmployee.name} - ${createdEmployee.employeeId || createdEmployee.id}).`
     });
 
-    this.logAudit('ONBOARDING_COMPLETED', 'Onboarding', hrUserName, hrUserId, `Completed onboarding for ${obCase.personal?.fullName}. Employee ID ${createdEmployee.employeeId} registered in Employee Management & Employee 360.`);
+    this.logAudit('JOINING_CONFIRMED', 'Onboarding', hrUserName, hrUserId, `Confirmed joining for ${obCase.personal?.fullName}. Employee ID ${createdEmployee.employeeId || createdEmployee.id} activated.`);
     this.saveData();
-    this.syncDocToFirebase('onboarding_cases', obCase.id, obCase);
+    this._syncOnboardingRecord(obCase);
 
     return { case: obCase, onboardingCase: obCase, employee: createdEmployee };
   }
