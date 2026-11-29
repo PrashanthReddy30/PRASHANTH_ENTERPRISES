@@ -686,43 +686,43 @@ export function FinancePayrollManagement() {
       <>
 
       {/* 1. ENTERPRISE HEADER */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-5">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                Payroll Engine: Active & HR-Synced
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-md bg-brand-50 border border-brand-200 px-2.5 py-0.5 text-[11px] font-bold text-brand-700">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Statutory Compliance: {statutoryCfg.financialYear}
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
-                Role: {financeSubRole} ({currentUser?.name})
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                Hub Scope: {userBranchScope}
-              </span>
-            </div>
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            Payroll Engine: Active & HR-Synced
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-md bg-brand-50 border border-brand-200 px-2 py-0.5 text-[11px] font-bold text-brand-700">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Statutory Compliance: {statutoryCfg.financialYear}
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-200 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+            Role: {financeSubRole} ({currentUser?.name})
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+            Hub Scope: {userBranchScope}
+          </span>
+        </div>
 
-            <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+        <div className="mt-2.5 flex flex-col xl:flex-row xl:items-end justify-between gap-3">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight leading-tight">
               Enterprise Payroll & Compensation Management
             </h1>
-            <p className="text-xs text-slate-500 max-w-3xl leading-relaxed">
+            <p className="text-xs text-slate-500 max-w-3xl mt-0.5 leading-snug">
               Salary Structures, EPF, ESI, Professional Tax, TDS, Multi-Hub Payroll Processing and Automated Salary Disbursement.
             </p>
           </div>
 
           {/* Right Action Controls */}
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-end gap-2 shrink-0">
             {/* Separation of Duties Role Toggle */}
             <div className="flex flex-col">
-              <label className="text-[10px] font-bold uppercase text-slate-400 mb-0.5">Authorization Mode</label>
+              <label className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-0.5">Authorization Mode</label>
               <select
                 value={financeSubRole}
                 onChange={(e) => setFinanceSubRole(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-brand-500"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-brand-500"
               >
                 <option value="Finance Accountant">Finance Accountant (Review)</option>
                 <option value="Finance Manager">Finance Manager (Authorize)</option>
@@ -731,11 +731,11 @@ export function FinancePayrollManagement() {
 
             {/* Period Selector */}
             <div className="flex flex-col">
-              <label className="text-[10px] font-bold uppercase text-slate-400 mb-0.5">Payroll Period</label>
+              <label className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-0.5">Payroll Period</label>
               <select
                 value={selectedRunId}
                 onChange={(e) => setSelectedRunId(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-brand-500"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-brand-500"
               >
                 {(storeData.payrollRuns || []).map(r => (
                   <option key={r.id} value={r.id}>{r.period} ({r.status})</option>
@@ -745,11 +745,11 @@ export function FinancePayrollManagement() {
 
             {/* Authorized Hub Selector */}
             <div className="flex flex-col">
-              <label className="text-[10px] font-bold uppercase text-slate-400 mb-0.5">Authorized Hub</label>
+              <label className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-0.5">Authorized Hub</label>
               <select
                 value={selectedHub}
                 onChange={(e) => setSelectedHub(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-brand-500"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-brand-500"
               >
                 {authorizedHubs.map(h => (
                   <option key={h.id} value={h.id}>{h.label}</option>
@@ -757,20 +757,20 @@ export function FinancePayrollManagement() {
               </select>
             </div>
 
-            <div className="flex items-center gap-2 pt-4">
+            <div className="flex items-center gap-2">
               <button
                 onClick={() => setShowJournalModal(true)}
-                className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition shadow-2xs"
+                className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition shadow-2xs"
               >
-                <BookOpen className="h-4 w-4 text-brand-600" />
+                <BookOpen className="h-3.5 w-3.5 text-brand-600" />
                 <span>Journals ({(storeData.journalEntries || []).length})</span>
               </button>
 
               <button
                 onClick={() => setShowWizardModal(true)}
-                className="flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-md hover:bg-brand-700 transition"
+                className="flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-brand-700 transition"
               >
-                <Play className="h-4 w-4 fill-current" />
+                <Play className="h-3.5 w-3.5 fill-current" />
                 <span>RUN MONTHLY PAYROLL</span>
               </button>
             </div>
@@ -779,21 +779,21 @@ export function FinancePayrollManagement() {
       </div>
 
       {/* 2. THREE PROMINENT FINANCIAL SUMMARY CARDS */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* CARD 1: TOTAL GROSS EARNINGS */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs relative overflow-hidden">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs relative overflow-hidden">
           <div className="flex items-center justify-between">
             <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
               TOTAL GROSS EARNINGS
             </span>
-            <div className="h-10 w-10 rounded-xl bg-brand-50 border border-brand-100 flex items-center justify-center text-brand-600">
-              <TrendingUp className="h-5 w-5" />
+            <div className="h-9 w-9 rounded-xl bg-brand-50 border border-brand-100 flex items-center justify-center text-brand-600">
+              <TrendingUp className="h-4 w-4" />
             </div>
           </div>
-          <p className="text-3xl font-black text-slate-900 mt-3 tracking-tight">
+          <p className="text-2xl sm:text-3xl font-black text-slate-900 mt-2 tracking-tight">
             {formatINR(summaryTotals.grossEarnings)}
           </p>
-          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs">
             <span className="text-slate-500">
               Eligible Employees: <strong className="text-slate-800">{summaryTotals.includedCount}</strong>
             </span>
@@ -804,19 +804,19 @@ export function FinancePayrollManagement() {
         </div>
 
         {/* CARD 2: STATUTORY DEDUCTIONS */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs relative overflow-hidden">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs relative overflow-hidden">
           <div className="flex items-center justify-between">
             <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
               STATUTORY DEDUCTIONS
             </span>
-            <div className="h-10 w-10 rounded-xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600">
-              <ShieldCheck className="h-5 w-5" />
+            <div className="h-9 w-9 rounded-xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600">
+              <ShieldCheck className="h-4 w-4" />
             </div>
           </div>
-          <p className="text-3xl font-black text-rose-700 mt-3 tracking-tight">
+          <p className="text-2xl sm:text-3xl font-black text-rose-700 mt-2 tracking-tight">
             {formatINR(summaryTotals.totalDeductions)}
           </p>
-          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs">
             <span className="text-slate-500">
               Employee PF / ESI / PT / TDS
             </span>
@@ -827,19 +827,19 @@ export function FinancePayrollManagement() {
         </div>
 
         {/* CARD 3: TOTAL NET PAYABLE */}
-        <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-900 to-brand-950 p-6 text-white shadow-md relative overflow-hidden">
+        <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-900 to-brand-950 p-4 sm:p-5 text-white shadow-md relative overflow-hidden">
           <div className="flex items-center justify-between">
             <span className="text-xs font-extrabold uppercase tracking-wider text-brand-200">
               TOTAL NET PAYABLE
             </span>
-            <div className="h-10 w-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-emerald-300">
-              <DollarSign className="h-5 w-5" />
+            <div className="h-9 w-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-emerald-300">
+              <DollarSign className="h-4 w-4" />
             </div>
           </div>
-          <p className="text-3xl font-black text-white mt-3 tracking-tight">
+          <p className="text-2xl sm:text-3xl font-black text-white mt-2 tracking-tight">
             {formatINR(summaryTotals.netPayable)}
           </p>
-          <div className="mt-4 pt-3 border-t border-white/10 grid grid-cols-2 gap-2 text-[11px]">
+          <div className="mt-3 pt-2.5 border-t border-white/10 grid grid-cols-2 gap-1.5 text-[11px]">
             <div>
               <span className="text-slate-400">Paid:</span>{' '}
               <strong className="text-emerald-300">{formatINR(summaryTotals.paidAmount)}</strong>
@@ -862,7 +862,7 @@ export function FinancePayrollManagement() {
 
       {/* 3. FIVE MAIN NAVIGATION TABS */}
       <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-        <div className="border-b border-slate-200 bg-slate-50/70 px-4 pt-3 flex items-center gap-1 overflow-x-auto">
+        <div className="border-b border-slate-200 bg-slate-50/70 px-3 pt-2 flex items-center gap-1 overflow-x-auto">
           {[
             { id: 'dashboard', label: 'Payroll Dashboard & Runs', icon: Layers },
             { id: 'salaryMaster', label: 'Salary Master & CTC Breakdown', icon: FileSpreadsheet },
@@ -876,7 +876,7 @@ export function FinancePayrollManagement() {
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 px-4 py-3 text-xs font-bold border-b-2 whitespace-nowrap transition ${
+                className={`flex items-center gap-2 px-3.5 py-2.5 text-xs font-bold border-b-2 whitespace-nowrap transition ${
                   isActive
                     ? 'border-brand-600 text-brand-700 bg-white rounded-t-xl'
                     : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/60 rounded-t-xl'
@@ -890,7 +890,7 @@ export function FinancePayrollManagement() {
         </div>
 
         {/* TAB CONTENT AREA */}
-        <div className="p-6">
+        <div className="p-4 sm:p-5">
           {/* ================================================================ */}
           {/* TAB 1: PAYROLL DASHBOARD & RUNS                                  */}
           {/* ================================================================ */}
