@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { Link, useNavigate } from 'react-router-dom';
+import { ONBOARDING_STATUSES, getOnboardingStatusStyle } from '../../services/onboardingService';
 
 export function OnboardingTrackingDashboard() {
   const { storeData, hrmStore, currentUser } = useAuth();
