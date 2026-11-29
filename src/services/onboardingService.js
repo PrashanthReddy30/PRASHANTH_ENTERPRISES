@@ -464,6 +464,92 @@ I release Prashanth Enterprises and past institutions from any liability arising
 Employee Name: {{EMPLOYEE_NAME}}
 Aadhaar Number (Last 4 Digits): {{AADHAAR_LAST4}}
 Signature: __________________________    Date: {{ACCEPTANCE_DATE}}`
+  },
+  {
+    id: 'TPL-POLICY-ACK',
+    category: 'AGREEMENTS',
+    code: 'POLICY_ACK',
+    title: 'Employee Policy Acknowledgement',
+    description: 'Formal acknowledgement of HR Handbook, Leave Policy, Probation, and Performance guidelines.',
+    isMandatory: true,
+    enabled: true,
+    version: '2026.1',
+    templateText: `PRASHANTH ENTERPRISES PRIVATE LIMITED — EMPLOYEE POLICY ACKNOWLEDGEMENT
+
+Employee Name: {{EMPLOYEE_NAME}}
+Employee ID: {{EMPLOYEE_ID}} | Department: {{DEPARTMENT}}
+Joining Date: {{JOINING_DATE}}
+
+I, {{EMPLOYEE_NAME}}, acknowledge that I have received, read, and understood the Prashanth Enterprises Employee Handbook, including:
+1. Working Hours ({{WORKING_HOURS}}) and Biometric Attendance Guidelines.
+2. Leave Entitlement & Policy ({{LEAVE_POLICY}}).
+3. Probation ({{PROBATION_PERIOD}}) & Notice Period ({{NOTICE_PERIOD}}) terms.
+4. Equal Opportunity, Anti-Discrimination & Grievance Redressal Policy.
+
+Employee Signature: __________________________    Date: {{ACCEPTANCE_DATE}}`
+  },
+  {
+    id: 'TPL-OFFICE-RULES',
+    category: 'AGREEMENTS',
+    code: 'OFFICE_RULES',
+    title: 'Office Rules and Regulations',
+    description: 'Workplace discipline, physical security, visitor access, and hub facility guidelines.',
+    isMandatory: true,
+    enabled: true,
+    version: '2026.1',
+    templateText: `PRASHANTH ENTERPRISES — OFFICE RULES AND REGULATIONS
+
+Applicable Hub: {{WORK_LOCATION}} ({{BRANCH_NAME}})
+
+1. ACCESS & SECURITY
+Employees must wear their RFID Access Card ({{ACCESS_CARD_ID}}) visibly inside company premises and log daily IN/OUT punches at Matrix COSEC terminals.
+2. WORKPLACE CONDUCT & SAFETY
+Maintain professional decorum, adhere to fire/emergency protocols, and safeguard company facilities.
+3. CONFIDENTIAL WORKSPACES
+Clean-desk policy must be observed for all confidential HR, Finance, and Client records.
+
+Acknowledged By: {{EMPLOYEE_NAME}}
+Signature: __________________________    Date: {{ACCEPTANCE_DATE}}`
+  },
+  {
+    id: 'TPL-IT-POLICY',
+    category: 'AGREEMENTS',
+    code: 'IT_POLICY',
+    title: 'IT and Internet Usage Policy',
+    description: 'Cybersecurity, corporate email, VPN, acceptable internet usage, and endpoint protection policy.',
+    isMandatory: true,
+    enabled: true,
+    version: '2026.1',
+    templateText: `PRASHANTH ENTERPRISES — IT AND INTERNET USAGE POLICY
+
+Employee: {{EMPLOYEE_NAME}} ({{EMPLOYEE_ID}})
+
+1. CORPORATE ASSETS & ACCESS
+Company-issued devices ({{LAPTOP_DETAILS}}) and corporate accounts are provided strictly for authorized business use.
+2. DATA PROTECTION & ZERO TRUST
+Passwords, MFA tokens, and internal API credentials must never be shared. Unauthorized software installation or external cloud transfers of company source code/data are strictly prohibited.
+3. MONITORING & COMPLIANCE
+Corporate networks and email systems are subject to security auditing in accordance with IT Act, 2000.
+
+Acknowledged By: {{EMPLOYEE_NAME}}
+Signature: __________________________    Date: {{ACCEPTANCE_DATE}}`
+  },
+  {
+    id: 'TPL-POSH-POLICY',
+    category: 'AGREEMENTS',
+    code: 'POSH_POLICY',
+    title: 'POSH Policy Acknowledgement',
+    description: 'Prevention of Sexual Harassment (POSH Act, 2013) awareness and Internal Complaints Committee compliance.',
+    isMandatory: true,
+    enabled: true,
+    version: '2026.1',
+    templateText: `PRASHANTH ENTERPRISES — PREVENTION OF SEXUAL HARASSMENT (POSH) ACKNOWLEDGEMENT
+(Pursuant to Sexual Harassment of Women at Workplace (Prevention, Prohibition and Redressal) Act, 2013)
+
+I, {{EMPLOYEE_NAME}}, affirm that I have read and understood Prashanth Enterprises' Zero-Tolerance POSH Policy. I commit to maintaining a safe, respectful, and inclusive workplace across all company hubs and digital communication channels, and understand the Internal Complaints Committee (ICC) escalation process.
+
+Employee Name: {{EMPLOYEE_NAME}}
+Signature: __________________________    Date: {{ACCEPTANCE_DATE}}`
   }
 ];
 
