@@ -458,10 +458,10 @@ service cloud.firestore {
 
       {/* Tab 2: Granular RBAC Permissions Matrix */}
       {activeTab === 'roles' && (
-        <div className="space-y-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+        <div className="space-y-3">
+          <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 shadow-xs space-y-3">
             {/* Header with Heading, Active Holders summary pill, and Assign Button */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-100">
               <div>
                 <div className="flex items-center gap-2">
                   <span className="rounded-md bg-brand-50 border border-brand-200 px-2.5 py-0.5 text-[11px] font-bold text-brand-700 uppercase">
