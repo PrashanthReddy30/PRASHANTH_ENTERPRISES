@@ -265,13 +265,13 @@ export function BranchMonitor() {
   const ledgerRows = useMemo(() => {
     const runsToDisplay = activeLedgerMode === 'selectedMonth'
       ? [activePayrollRun]
-      : (storeData.payrollRuns || []);
+      : (monitorData.payrollRuns || []);
 
     const rows = [];
 
     runsToDisplay.forEach(run => {
-      BRANCH_CONFIGS.forEach(branch => {
-        if (selectedBranch !== 'ALL' && selectedBranch !== branch.id) return;
+      visibleBranchConfigs.forEach(branch => {
+        if (effectiveSelectedBranch !== 'ALL' && effectiveSelectedBranch !== branch.id) return;
 
         const branchStats = run.branchBreakdown?.[branch.id] || {
           gross: branch.id === 'HYD' ? 915000 : (branch.id === 'CHE' ? 255000 : 315000),
@@ -302,7 +302,7 @@ export function BranchMonitor() {
     });
 
     return rows;
-  }, [activeLedgerMode, activePayrollRun, storeData.payrollRuns, selectedBranch]);
+  }, [activeLedgerMode, activePayrollRun, monitorData.payrollRuns, effectiveSelectedBranch, visibleBranchConfigs]);
 
   // Company Total Row for the Ledger Table
   const ledgerTotals = useMemo(() => {
