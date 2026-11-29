@@ -197,12 +197,12 @@ export function AuthProvider({ children }) {
 
   // Default fallback matrix if not yet loaded from store
   const DEFAULT_ROLE_MATRIX = [
-    { role: 'Employee', ve: 'Self', me: 'None', att: 'Self', al: 'None', pay: 'Self Slips', rec: 'View Jobs', aud: 'None', branchMonitor: 'None', scope: 'Self' },
-    { role: 'Manager', ve: 'Team', me: 'None', att: 'Team', al: 'Direct Reports', pay: 'None', rec: 'Interviews', aud: 'None', branchMonitor: 'None', scope: 'Department' },
-    { role: 'Branch HR', ve: 'Branch', me: 'Branch', att: 'Branch', al: 'Branch', pay: 'None', rec: 'Branch', aud: 'Branch', branchMonitor: 'None', scope: 'Assigned Hub' },
-    { role: 'Central HR', ve: 'Full', me: 'Full', att: 'Full', al: 'Full', pay: 'Verify', rec: 'Full', aud: 'Full', branchMonitor: 'None', scope: 'All Hubs' },
-    { role: 'Finance', ve: 'Read', me: 'None', att: 'Read', al: 'None', pay: 'Full Process', rec: 'None', aud: 'Financial', branchMonitor: 'None', scope: 'All Hubs' },
-    { role: 'Global Admin', ve: 'Full', me: 'Full', att: 'Full', al: 'Full', pay: 'Full Audit', rec: 'Full', aud: 'Full', branchMonitor: 'Full', scope: 'Company-Wide' }
+    { role: 'Employee', ve: 'Self', me: 'None', att: 'Self', al: 'None', pay: 'Self Slips', rec: 'View Jobs', aud: 'None', branchMonitor: 'None', searchAccess: 'Basic', scope: 'Self' },
+    { role: 'Manager', ve: 'Team', me: 'None', att: 'Team', al: 'Direct Reports', pay: 'None', rec: 'Interviews', aud: 'None', branchMonitor: 'None', searchAccess: 'Branch', scope: 'Department' },
+    { role: 'Branch HR', ve: 'Branch', me: 'Branch', att: 'Branch', al: 'Branch', pay: 'None', rec: 'Branch', aud: 'Branch', branchMonitor: 'None', searchAccess: 'Branch', scope: 'Assigned Hub' },
+    { role: 'Central HR', ve: 'Full', me: 'Full', att: 'Full', al: 'Full', pay: 'Verify', rec: 'Full', aud: 'Full', branchMonitor: 'None', searchAccess: 'Full', scope: 'All Hubs' },
+    { role: 'Finance', ve: 'Read', me: 'None', att: 'Read', al: 'None', pay: 'Full Process', rec: 'None', aud: 'Financial', branchMonitor: 'None', searchAccess: 'Basic', scope: 'All Hubs' },
+    { role: 'Global Admin', ve: 'Full', me: 'Full', att: 'Full', al: 'Full', pay: 'Full Audit', rec: 'Full', aud: 'Full', branchMonitor: 'Full', searchAccess: 'Full', scope: 'Company-Wide' }
   ];
 
   // Derive granular permissions based on role, live rolePermissions matrix, and user-specific overrides
