@@ -1,0 +1,28 @@
+rules_version = '2';
+
+// Prashanth Enterprises Enterprise HRMS - Zero-Trust Firebase Storage Security Rules
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function callerRole() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.systemRole;
+    }
+
+    function isHrOrAdmin() {
+      return isSignedIn() && callerRole() in ['Global Admin', 'Central HR', 'HR Admin', 'Branch HR'];
+    }
+
+    // Sensitive Candidate & Employee Onboarding Documents: Never publicly exposed
+    match /onboarding/{caseId}/{allPaths=**} {
+      allow read, write: if isHrOrAdmin();
+    }
+
+    // Default deny for all other storage paths
+    match /{allPaths=**} {
+      allow read, write: if isSignedIn() && callerRole() == 'Global Admin';
+    }
+  }
+}

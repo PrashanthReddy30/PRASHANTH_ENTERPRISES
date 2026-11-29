@@ -465,6 +465,15 @@ export function EmployeeOnboardingPortal() {
                 </div>
 
                 {/* Letter Content */}
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => downloadLetterAsPdfPrintView(letterTemplate.title, renderedLetter, onboardingCase)}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700"
+                  >
+                    Download / Print PDF
+                  </button>
+                </div>
                 <div className="p-6 bg-slate-50 border border-slate-200 rounded-xl font-serif text-xs sm:text-sm leading-relaxed whitespace-pre-line max-h-96 overflow-y-auto">
                   {renderedLetter}
                 </div>
@@ -676,6 +685,44 @@ export function EmployeeOnboardingPortal() {
                 </div>
 
                 <div className="space-y-4">
+                  {/* Accept / Decline Offer Decision */}
+                  <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-2.5">
+                    <label className="text-xs font-bold text-slate-800 block">Appointment Decision</label>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setAcceptanceDecision('Accepted')}
+                        className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition ${
+                          acceptanceDecision === 'Accepted'
+                            ? 'bg-emerald-600 text-white border-emerald-600'
+                            : 'bg-white text-slate-700 border-slate-300'
+                        }`}
+                      >
+                        Accept Appointment Offer
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAcceptanceDecision('Declined')}
+                        className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition ${
+                          acceptanceDecision === 'Declined'
+                            ? 'bg-rose-600 text-white border-rose-600'
+                            : 'bg-white text-slate-700 border-slate-300'
+                        }`}
+                      >
+                        Decline Appointment Offer
+                      </button>
+                    </div>
+                    {acceptanceDecision === 'Declined' && (
+                      <textarea
+                        rows={2}
+                        placeholder="Optional reason for declining..."
+                        value={declineReason}
+                        onChange={(e) => setDeclineReason(e.target.value)}
+                        className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white"
+                      />
+                    )}
+                  </div>
+
                   {/* Signature Type Switcher */}
                   <div className="flex items-center gap-2">
                     <button
