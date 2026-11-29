@@ -676,14 +676,14 @@ service cloud.firestore {
                           </div>
                         </td>
 
-                        {/* 9 PERMISSION CELLS */}
-                        {['ve', 'me', 'att', 'al', 'pay', 'rec', 'aud', 'branchMonitor', 'scope'].map((field) => (
-                          <td key={field} className="py-2 px-1 text-center whitespace-nowrap">
+                        {/* 10 PERMISSION CELLS */}
+                        {['ve', 'me', 'att', 'al', 'pay', 'rec', 'aud', 'branchMonitor', 'searchAccess', 'scope'].map((field) => (
+                          <td key={field} className="py-2 px-0.5 text-center whitespace-nowrap">
                             {permissions.isGlobalAdmin && !isGlobalAdminRow ? (
                               <select
-                                value={r[field] ?? (field === 'branchMonitor' ? 'None' : '')}
+                                value={r[field] ?? (field === 'branchMonitor' ? 'None' : (field === 'searchAccess' ? (r.role === 'Central HR' ? 'Full' : (r.role === 'Manager' || r.role === 'Branch HR' ? 'Branch' : 'Basic')) : ''))}
                                 onChange={(e) => handleMatrixCellChange(r.role, field, e.target.value)}
-                                className={`w-full ${field === 'scope' || field === 'pay' ? 'min-w-[94px]' : 'min-w-[74px]'} mx-auto text-center rounded-lg border py-1 px-1.5 text-[11px] font-semibold focus:outline-none focus:ring-1 focus:ring-brand-500 cursor-pointer transition shadow-2xs ${getCellColorClasses(r[field])}`}
+                                className={`w-full ${field === 'scope' || field === 'pay' ? 'min-w-[88px]' : 'min-w-[68px]'} mx-auto text-center rounded-lg border py-1 px-1 text-[11px] font-semibold focus:outline-none focus:ring-1 focus:ring-brand-500 cursor-pointer transition shadow-2xs ${getCellColorClasses(r[field])}`}
                               >
                                 {PERMISSION_OPTIONS[field].map((opt) => (
                                   <option key={opt} value={opt}>
