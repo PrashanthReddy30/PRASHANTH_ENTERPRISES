@@ -121,13 +121,13 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
 
   const portalBadge = isGlobalAdminRoute
     ? { text: 'GLOBAL ADMIN', color: 'bg-purple-500/20 text-purple-300' }
-    : isHrRoute
-      ? (roleTier === 'Finance'
-          ? { text: 'FINANCE', color: 'bg-amber-500/20 text-amber-300' }
-          : roleTier === 'Branch HR'
+    : roleTier === 'Finance'
+      ? { text: 'FINANCE + ESS', color: 'bg-amber-500/20 text-amber-300' }
+      : isHrRoute
+        ? (roleTier === 'Branch HR'
             ? { text: 'BRANCH HR', color: 'bg-cyan-500/20 text-cyan-300' }
             : { text: 'HR ADMIN', color: 'bg-emerald-500/20 text-emerald-300' })
-      : { text: 'EMPLOYEE', color: 'bg-emerald-500/20 text-emerald-300' };
+        : { text: 'EMPLOYEE', color: 'bg-emerald-500/20 text-emerald-300' };
 
   // Desktop NavLink Renderer
   const renderDesktopNavItem = (item) => {
