@@ -362,6 +362,7 @@ export function RecruitmentManagement() {
                   <label className="block text-xs font-bold text-slate-700 mb-1">Branch Hub</label>
                   <select
                     value={newJobData.branchId}
+                    disabled={isBranchHrOnly}
                     onChange={(e) => {
                       const b = storeData.branches.find(br => br.id === e.target.value);
                       setNewJobData({
@@ -370,11 +371,13 @@ export function RecruitmentManagement() {
                         branch: b ? b.name : 'Hyderabad'
                       });
                     }}
-                    className="w-full rounded-xl border border-slate-300 p-2 text-xs font-semibold focus:border-purple-500 outline-none"
+                    className="w-full rounded-xl border border-slate-300 p-2 text-xs font-semibold focus:border-purple-500 outline-none disabled:bg-slate-100"
                   >
-                    {storeData.branches.map(b => (
-                      <option key={b.id} value={b.id}>{b.name}</option>
-                    ))}
+                    {storeData.branches
+                      .filter(b => !isBranchHrOnly || b.id === (currentUser?.branchId || 'HYD'))
+                      .map(b => (
+                        <option key={b.id} value={b.id}>{b.name}</option>
+                      ))}
                   </select>
                 </div>
               </div>

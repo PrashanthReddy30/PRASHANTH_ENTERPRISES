@@ -15,8 +15,10 @@ import {
   Network
 } from 'lucide-react';
 import { documentsList } from '../data/mockData';
+import { useAuth } from '../context/AuthContext';
 
 export function Org() {
+  const { storeData } = useAuth();
   const [activeTab, setActiveTab] = useState('documents'); // default to documents or employees
   const [employeeSubTab, setEmployeeSubTab] = useState('directory');
   const [searchDoc, setSearchDoc] = useState('');
@@ -30,11 +32,8 @@ export function Org() {
     { name: "Vikram Malhotra", role: "Senior Backend Developer", dept: "Engineering", email: "vikram.m@prashanthenterprises.in", phone: "+91 98480 11227", location: "Engineering Bay 4", avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&auto=format&fit=crop&q=80" }
   ];
 
-  const jobOpenings = [
-    { id: "JOB-401", title: "Senior Full-Stack Engineer (React & Node.js)", dept: "Engineering", type: "Full-Time", experience: "4-7 Years", referralBonus: "₹ 50,000" },
-    { id: "JOB-402", title: "DevOps & Local Intranet Security Specialist", dept: "Infrastructure", type: "Full-Time", experience: "3-5 Years", referralBonus: "₹ 40,000" },
-    { id: "JOB-403", title: "HR Business Partner (Talent & Operations)", dept: "Human Resources", type: "Full-Time", experience: "2-4 Years", referralBonus: "₹ 30,000" }
-  ];
+  // Read-only active Hiring Posts (status === 'Open') — zero candidate/applicant/pipeline exposure
+  const activeJobOpenings = (storeData?.recruitmentJobs || []).filter(j => j.status === 'Open');
 
   return (
     <div className="space-y-6 animate-fade-in">
