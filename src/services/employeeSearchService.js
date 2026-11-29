@@ -29,27 +29,38 @@ export const normalizeEmail = (email) => {
  * - Central HR & Global Admin: Can search all explicitly authorized branches for companyId.
  * - Branch HR: Can ONLY search employees within their authorized branch (branchId).
  */
+const getLiveEmployeePerm = (currentUser) => {
+  if (!currentUser) return { ve: 'None', scope: 'Self' };
+  const rawRole = currentUser.id === 'PE000'
+    ? 'Global Admin'
+    : (currentUser.roleTier || currentUser.systemRole || 'Employee');
+  if (rawRole === 'Global Admin') return { ve: 'Full', scope: 'Company-Wide' };
+  const norm = (s) => String(s || '').toLowerCase().replace(/[\s_]+/g, '');
+  const matrix = hrmStore.data?.rolePermissions || [];
+  const row = matrix.find(r => norm(r.role) === norm(rawRole)) || {};
+  const ov = currentUser.permissionsOverride || {};
+  return {
+    ve: ov.ve !== undefined ? ov.ve : (row.ve || 'Self'),
+    scope: ov.scope !== undefined ? ov.scope : (row.scope || currentUser.branchScope || 'Assigned Hub')
+  };
+};
+
 export const isAuthorizedForEmployee = (currentUser, employee) => {
   if (!currentUser || !employee) return false;
+  const { ve, scope } = getLiveEmployeePerm(currentUser);
 
-  const role = currentUser.systemRole || 'Employee';
-
-  // Global Admin and Central HR have enterprise-wide authorized branch access
-  if (role === 'Global Admin' || role === 'Central HR') {
+  if (ve === 'Full' || (ve === 'Read' && scope !== 'Assigned Hub')) {
     return true;
   }
-
-  // Branch HR: Strictly isolated to their assigned branch
-  if (role === 'Branch HR') {
+  if (ve === 'Branch') {
     return employee.branchId === currentUser.branchId;
   }
-
-  // Managers and Finance can view employees in their branch / team
-  if (role === 'Finance' || role === 'Manager') {
-    return employee.branchId === currentUser.branchId || role === 'Finance';
+  if (ve === 'Team') {
+    return employee.id === currentUser.id || employee.managerId === currentUser.id || employee.reportingManagerId === currentUser.id;
   }
-
-  // Default: same branch only
+  if (ve === 'Self' || ve === 'None') {
+    return employee.id === currentUser.id;
+  }
   return employee.branchId === currentUser.branchId;
 };
 
@@ -79,8 +90,9 @@ export async function searchEmployees(rawQuery, currentUser, options = {}) {
       const employeesRef = collection(db, 'employees');
       let firestoreQuery;
 
-      // Apply branch isolation constraint at query level if Branch HR
-      if (currentUser?.systemRole === 'Branch HR' && currentUser.branchId) {
+      // Apply branch isolation constraint at query level based on live Matrix permission
+      const { ve } = getLiveEmployeePerm(currentUser);
+      if (ve === 'Branch' && currentUser?.branchId) {
         firestoreQuery = query(
           employeesRef,
           where('branchId', '==', currentUser.branchId),
