@@ -643,7 +643,7 @@ export function AuthProvider({ children }) {
       targetRoute = '/hr/dashboard';
     } else if (sRole === 'Finance') {
       targetPortal = 'HR';
-      targetRoute = '/hr/payroll';
+      targetRoute = '/finance-hub/payroll';
     } else if (sRole === 'Global Admin') {
       targetPortal = 'GLOBAL_ADMIN';
       targetRoute = '/admin/dashboard';
