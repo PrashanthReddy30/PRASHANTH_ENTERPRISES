@@ -1,5 +1,5 @@
-import React from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import React, { useState } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Home,
   UserCheck,
@@ -7,6 +7,7 @@ import {
   Users,
   Building2,
   ChevronRight,
+  ChevronDown,
   LayoutDashboard,
   Calendar,
   Clock,
@@ -24,6 +25,22 @@ import { useAuth } from '../../context/AuthContext';
 export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) {
   const { storeData, permissions, currentUser } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
+  const [onboardingMenuOpen, setOnboardingMenuOpen] = useState(
+    () => location.pathname.startsWith('/hr/onboarding') || location.pathname === '/hr/recruitment'
+  );
+
+  const onboardingSubItems = [
+    { name: 'Onboarding Dashboard', path: '/hr/onboarding-tracker' },
+    { name: 'Selected Candidates', path: '/hr/recruitment' },
+    { name: 'New Employee Registration', path: '/hr/onboarding' },
+    { name: 'Document Collection', path: '/hr/onboarding/documents' },
+    { name: 'Appointment Letter Management', path: '/hr/onboarding/letters' },
+    { name: 'Agreements & Policies', path: '/hr/onboarding/agreements' },
+    { name: 'Employee Acceptance', path: '/hr/onboarding/acceptance' },
+    { name: 'Joining Confirmation', path: '/hr/onboarding/confirmation' },
+    { name: 'Onboarding History', path: '/hr/onboarding/history' }
+  ];
 
   // Pending counts
   const pendingLeaves = (storeData?.leaveRequests || []).filter(r => r.status === 'Pending').length;
@@ -63,7 +80,7 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
         { name: 'Attendance', path: '/hr/attendance', icon: Clock, description: 'Multi-Hub Biometric' },
         { name: 'Leaves', path: '/hr/leaves', icon: Calendar, badge: pendingLeaves, badgeColor: 'bg-amber-500 text-white', description: 'Approvals & Ledger' },
         { name: 'Payroll', path: '/hr/payroll', icon: DollarSign, description: 'Financial Overview' },
-        { name: 'Onboarding / Recruitment', path: '/hr/onboarding-tracker', icon: UserCheck, badge: pendingOnboarding, badgeColor: 'bg-emerald-500 text-white', description: 'Letters & Verification' },
+        { name: 'Onboarding Management', path: '/hr/onboarding-tracker', icon: UserCheck, badge: pendingOnboarding, badgeColor: 'bg-emerald-500 text-white', description: 'Lifecycle & Joining', children: onboardingSubItems },
         { name: 'Audit Logs', path: '/hr/reports', icon: FileText, description: 'Executive Audit Logs' },
         { name: 'Role Matrix & Settings', path: '/hr/settings', icon: Sliders, description: 'System Governance & RBAC' }
       ];
@@ -109,7 +126,7 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
       { name: 'Employees', path: '/hr/employees', icon: Users, description: 'Directory & Lifecycle', visible: permissions?.canView('employees') },
       { name: 'Attendance', path: '/hr/attendance', icon: Clock, description: 'Live Biometric Console', visible: permissions?.canView('attendance') },
       { name: 'Leaves', path: '/hr/leaves', icon: Calendar, badge: pendingLeaves, badgeColor: 'bg-amber-500 text-white', description: 'Approvals & Ledger', visible: permissions?.canView('leaves') },
-      { name: 'Recruitment / Onboarding', path: '/hr/onboarding-tracker', icon: UserCheck, badge: pendingOnboarding, badgeColor: 'bg-emerald-500 text-white', description: 'Letters & Verification', visible: permissions?.canView('recruitment') },
+      { name: 'Onboarding Management', path: '/hr/onboarding-tracker', icon: UserCheck, badge: pendingOnboarding, badgeColor: 'bg-emerald-500 text-white', description: 'Lifecycle & Joining', children: onboardingSubItems, visible: permissions?.canView('recruitment') },
       { name: 'Payroll', path: '/hr/payroll', icon: DollarSign, description: 'Runs & CTC Master', visible: permissions?.canView('payroll') && permissions?.hasPayrollAccess() },
       { name: 'Audit Logs', path: '/hr/reports', icon: FileText, description: 'Audit & CSV Export', visible: permissions?.canView('audit') },
       { name: 'Settings', path: '/hr/settings', icon: Sliders, description: 'Role Matrix & Config', visible: permissions?.isGlobalAdmin || roleTier === 'Central HR' || roleTier === 'HR Admin' }
@@ -144,6 +161,65 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
   // Desktop NavLink Renderer
   const renderDesktopNavItem = (item) => {
     const Icon = item.icon;
+    if (item.children) {
+      const isGroupActive = item.children.some(c => location.pathname === c.path);
+      return (
+        <div key={item.name} className="space-y-0.5">
+          <button
+            type="button"
+            onClick={() => {
+              if (collapsed) {
+                navigate(item.path);
+              } else {
+                setOnboardingMenuOpen(prev => !prev);
+              }
+            }}
+            className={`w-full group relative flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+              isGroupActive
+                ? 'bg-brand-600/20 text-brand-300 border border-brand-500/30'
+                : 'text-slate-400 hover:bg-slate-800/80 hover:text-slate-200'
+            } ${collapsed ? 'justify-center' : ''}`}
+            title={collapsed ? item.name : undefined}
+          >
+            <Icon className="h-4 w-4 shrink-0" />
+            {!collapsed && (
+              <div className="flex-1 flex items-center justify-between truncate">
+                <span className="truncate">{item.name}</span>
+                <div className="flex items-center gap-1.5">
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${item.badgeColor || 'bg-rose-500 text-white'}`}>
+                      {item.badge}
+                    </span>
+                  )}
+                  <ChevronDown className={`h-3.5 w-3.5 transition-transform ${onboardingMenuOpen ? 'rotate-180' : ''}`} />
+                </div>
+              </div>
+            )}
+          </button>
+          {!collapsed && onboardingMenuOpen && (
+            <div className="ml-4 pl-2.5 border-l border-slate-800 space-y-0.5 py-0.5">
+              {item.children.map(sub => (
+                <NavLink
+                  key={sub.path}
+                  to={sub.path}
+                  end
+                  className={({ isActive }) =>
+                    `block rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition truncate ${
+                      isActive
+                        ? 'bg-brand-600 text-white shadow-xs font-semibold'
+                        : 'text-slate-400 hover:bg-slate-800/70 hover:text-slate-200'
+                    }`
+                  }
+                >
+                  {sub.name}
+                </NavLink>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
     return (
       <NavLink
         key={item.path + item.name}
@@ -176,6 +252,50 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
   // Mobile NavLink Renderer
   const renderMobileNavItem = (item) => {
     const Icon = item.icon;
+    if (item.children) {
+      const isGroupActive = item.children.some(c => location.pathname === c.path);
+      return (
+        <div key={item.name} className="space-y-1">
+          <button
+            type="button"
+            onClick={() => setOnboardingMenuOpen(prev => !prev)}
+            className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${
+              isGroupActive
+                ? 'bg-brand-600/20 text-brand-300 border border-brand-500/30'
+                : 'text-slate-400 hover:bg-slate-800/80 hover:text-slate-200'
+            }`}
+          >
+            <Icon className="h-4 w-4 shrink-0" />
+            <div className="flex-1 flex items-center justify-between truncate">
+              <span className="truncate">{item.name}</span>
+              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${onboardingMenuOpen ? 'rotate-180' : ''}`} />
+            </div>
+          </button>
+          {onboardingMenuOpen && (
+            <div className="ml-4 pl-2.5 border-l border-slate-800 space-y-0.5">
+              {item.children.map(sub => (
+                <NavLink
+                  key={sub.path}
+                  to={sub.path}
+                  end
+                  onClick={() => setMobileOpen && setMobileOpen(false)}
+                  className={({ isActive }) =>
+                    `block rounded-lg px-2.5 py-2 text-[11px] font-medium transition truncate ${
+                      isActive
+                        ? 'bg-brand-600 text-white font-semibold'
+                        : 'text-slate-400 hover:bg-slate-800/70 hover:text-slate-200'
+                    }`
+                  }
+                >
+                  {sub.name}
+                </NavLink>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
     return (
       <NavLink
         key={item.path + item.name}
