@@ -2,8 +2,9 @@
 // Real-time synchronized store across Employee, HR Admin, and Global Admin portals.
 // Implements strict atomic leave transactions, multi-branch partitioning, audit logging, and offline persistence.
 
-import { db, isFirebaseConfigured } from './firebaseConfig.js';
+import { db, storage, isFirebaseConfigured } from './firebaseConfig.js';
 import { collection, doc, getDoc, getDocs, query, setDoc, where, onSnapshot } from 'firebase/firestore';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { DEFAULT_CELEBRATION_TEMPLATES, generateFallbackSvgPoster } from './celebrationImageGenerator.js';
 import { initCelebrationBackgroundScheduler, runCelebrationScheduler } from './celebrationAutomationEngine.js';
 import { DEFAULT_ONBOARDING_TEMPLATES, calculateSalaryBreakup } from './onboardingService.js';
@@ -3678,31 +3679,100 @@ export class HrmDataEngine {
       ...obCase.signatures,
       employeeSignature: submissionData.signature || 'Digitally Signed by Candidate',
       signedAt: new Date().toISOString(),
-      ipAddress: submissionData.ipAddress || '192.168.1.185 (Corporate Intranet)'
+      ipAddress: submissionData.ipAddress || '192.168.1.185 (Corporate Intranet)',
+      decision: submissionData.decision || 'Accepted',
+      declineReason: submissionData.declineReason || '',
+      documentVersion: submissionData.documentVersion || obCase.appointmentLetter?.version || '1.0',
+      letterReference: submissionData.letterReference || obCase.appointmentLetter?.referenceNumber || ''
     };
 
-    obCase.status = 'Documents Submitted';
+    const isDeclined = submissionData.decision === 'Declined';
+    obCase.status = isDeclined ? 'Declined' : 'Accepted';
     obCase.submittedAt = new Date().toISOString();
 
     obCase.timeline.unshift({
-      action: 'DOCUMENTS_SUBMITTED',
+      action: isDeclined ? 'APPOINTMENT_DECLINED' : 'EMPLOYEE_ACCEPTED',
       by: obCase.personal?.fullName || 'Candidate',
       timestamp: new Date().toISOString(),
-      note: 'Employee submitted complete onboarding details, statutory forms, and electronic signatures.'
+      note: isDeclined
+        ? `Candidate declined appointment offer. Reason: ${submissionData.declineReason || 'Not specified'}`
+        : `Employee accepted appointment (Ref: ${obCase.signatures.letterReference || obCase.id}, v${obCase.signatures.documentVersion}) and submitted electronic signature.`
     });
 
     // Notify HR
     this.data.notifications.unshift({
       id: `NOTIF-ONB-SUBMIT-${Date.now()}`,
-      title: 'Onboarding Submission Received',
-      message: `${obCase.personal?.fullName} has submitted all onboarding documents. Pending HR verification.`,
+      title: isDeclined ? 'Appointment Declined by Candidate' : 'Onboarding Acceptance & Docs Received',
+      message: isDeclined
+        ? `${obCase.personal?.fullName} declined the appointment offer.`
+        : `${obCase.personal?.fullName} accepted the appointment and submitted onboarding documents.`,
       type: 'ONBOARDING',
       read: false,
       createdAt: new Date().toISOString(),
       targetRoles: ['HR', 'Global Admin']
     });
 
-    this.logAudit('ONBOARDING_SUBMITTED', 'Onboarding', obCase.personal?.fullName, 'EMPLOYEE', `Submitted onboarding packet for case ${obCase.id}`);
+    this.logAudit(isDeclined ? 'ONBOARDING_DECLINED' : 'ONBOARDING_ACCEPTED', 'Onboarding', obCase.personal?.fullName, 'EMPLOYEE', `${isDeclined ? 'Declined' : 'Accepted'} onboarding packet for case ${obCase.id}`);
+    this.saveData();
+    this._syncOnboardingRecord(obCase);
+    return obCase;
+  }
+
+  async uploadOnboardingDocumentFile(caseId, docKey, file, docLabel = '', hrUserName = 'HR Admin', hrUserId = 'HR') {
+    const obCase = (this.data.onboardingCases || []).find(c => c.id === caseId);
+    if (!obCase) throw new Error('Onboarding case not found.');
+    if (!obCase.documents) obCase.documents = {};
+
+    let storageUrl = '';
+    let storagePath = '';
+    if (isFirebaseConfigured() && storage && file) {
+      try {
+        storagePath = `onboarding/${caseId}/${docKey}_${Date.now()}_${file.name}`;
+        const storageRef = ref(storage, storagePath);
+        await uploadBytes(storageRef, file);
+        storageUrl = await getDownloadURL(storageRef);
+      } catch (err) {
+        console.warn('[Storage] Upload fallback to local preview:', err?.message);
+      }
+    }
+
+    if (!storageUrl && file && typeof FileReader !== 'undefined' && file.size <= 1500000) {
+      storageUrl = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+        reader.onerror = () => resolve('');
+        reader.readAsDataURL(file);
+      });
+    }
+
+    obCase.documents[docKey] = {
+      ...(obCase.documents[docKey] || {}),
+      name: docLabel || obCase.documents[docKey]?.name || docKey,
+      uploaded: true,
+      fileName: file.name,
+      fileType: file.type || 'application/octet-stream',
+      fileSize: file.size || 0,
+      storagePath,
+      fileUrl: storageUrl,
+      status: 'Under HR Verification',
+      verified: false,
+      rejected: false,
+      uploadedAt: new Date().toISOString(),
+      uploadedBy: hrUserName
+    };
+
+    if (obCase.status === 'Draft' || obCase.status === 'Documents Pending') {
+      obCase.status = 'Under HR Verification';
+    }
+    obCase.updatedAt = new Date().toISOString();
+    obCase.timeline.unshift({
+      action: 'DOC_UPLOADED',
+      by: hrUserName,
+      timestamp: new Date().toISOString(),
+      note: `Uploaded ${obCase.documents[docKey].name} (${file.name}).`
+    });
+
+    this.logAudit('ONBOARDING_DOC_UPLOADED', 'Onboarding', hrUserName, hrUserId, `Uploaded ${file.name} for ${obCase.id} (${docKey})`);
     this.saveData();
     this._syncOnboardingRecord(obCase);
     return obCase;
@@ -3717,28 +3787,153 @@ export class HrmDataEngine {
     }
 
     const normalizedStatus = (status || '').toUpperCase();
-    obCase.documents[docKey].status = normalizedStatus === 'APPROVED' ? 'Approved' : 'Rejected';
-    obCase.documents[docKey].verified = normalizedStatus === 'APPROVED';
-    obCase.documents[docKey].rejected = normalizedStatus === 'REJECTED';
+    const mappedStatus = normalizedStatus === 'APPROVED'
+      ? 'Approved'
+      : (normalizedStatus === 'REUPLOAD_REQUESTED' ? 'Re-upload Requested' : 'Rejected');
+
+    obCase.documents[docKey].status = mappedStatus;
+    obCase.documents[docKey].verified = mappedStatus === 'Approved';
+    obCase.documents[docKey].rejected = mappedStatus !== 'Approved';
     obCase.documents[docKey].remarks = remarks;
     obCase.documents[docKey].verifiedBy = hrUserName;
     obCase.documents[docKey].verifiedAt = new Date().toISOString();
 
     obCase.timeline.unshift({
-      action: normalizedStatus === 'APPROVED' ? 'DOC_APPROVED' : 'DOC_REJECTED',
+      action: mappedStatus === 'Approved' ? 'DOC_APPROVED' : (mappedStatus === 'Re-upload Requested' ? 'DOC_REUPLOAD_REQUESTED' : 'DOC_REJECTED'),
       by: hrUserName,
       timestamp: new Date().toISOString(),
-      note: `${obCase.documents[docKey].name || docKey}: ${obCase.documents[docKey].status}${remarks ? ' - ' + remarks : ''}`
+      note: `${obCase.documents[docKey].name || docKey}: ${mappedStatus}${remarks ? ' - ' + remarks : ''}`
     });
 
-    // Check if all mandatory documents are verified
-    const allApproved = Object.values(obCase.documents).every(d => !d.uploaded || d.verified);
-    if (allApproved && obCase.status === 'Documents Submitted') {
-      obCase.status = 'Verification Completed';
+    const uploadedDocs = Object.values(obCase.documents).filter(d => d.uploaded);
+    if (mappedStatus !== 'Approved') {
+      obCase.status = 'Documents Pending';
+    } else if (uploadedDocs.length > 0 && uploadedDocs.every(d => d.verified)) {
+      obCase.status = 'Approved';
     }
 
+    this.logAudit('ONBOARDING_DOC_VERIFIED', 'Onboarding', hrUserName, hrUserId, `${docKey} marked ${mappedStatus} for ${obCase.id}`);
     this.saveData();
-    this.syncDocToFirebase('onboarding_cases', obCase.id, obCase);
+    this._syncOnboardingRecord(obCase);
+    return obCase;
+  }
+
+  approveAppointmentLetter(caseId, letterOptions = {}, hrUserName = 'HR Admin', hrUserId = 'HR') {
+    const obCase = (this.data.onboardingCases || []).find(c => c.id === caseId);
+    if (!obCase) throw new Error('Onboarding case not found.');
+
+    const fullName = obCase.personal?.fullName || obCase.candidateInfo?.name;
+    const email = obCase.personal?.personalEmail || obCase.candidateInfo?.email;
+    const designation = obCase.employment?.designation;
+    const annualCtc = Number(obCase.salary?.annualCtc || 0);
+    if (!fullName || !email || !designation || annualCtc <= 0) {
+      throw new Error('Mandatory employee details (Name, Email, Designation, Annual CTC) must be completed before approving the Appointment Letter.');
+    }
+
+    const prevLetter = obCase.appointmentLetter || {};
+    const nextVersionNum = (prevLetter.versionNumber || 0) + 1;
+    const refNo = prevLetter.referenceNumber || `PE/HR/APPT/${new Date().getFullYear()}/${(obCase.employment?.employeeId || obCase.id).replace(/[^A-Z0-9-]/gi, '')}`;
+    const nowIso = new Date().toISOString();
+
+    const historyEntry = {
+      version: `${nextVersionNum}.0`,
+      referenceNumber: refNo,
+      approvedBy: hrUserName,
+      approvedAt: nowIso,
+      remarks: letterOptions.remarks || 'Reviewed and approved by HR'
+    };
+
+    obCase.appointmentLetter = {
+      ...prevLetter,
+      referenceNumber: refNo,
+      versionNumber: nextVersionNum,
+      version: `${nextVersionNum}.0`,
+      approved: true,
+      approvedBy: hrUserName,
+      approvedById: hrUserId,
+      approvedAt: nowIso,
+      renderedText: letterOptions.renderedText || prevLetter.renderedText || '',
+      versionHistory: [historyEntry, ...(prevLetter.versionHistory || [])]
+    };
+
+    obCase.status = 'Letter Generated';
+    obCase.updatedAt = nowIso;
+    obCase.timeline.unshift({
+      action: 'LETTER_APPROVED',
+      by: hrUserName,
+      timestamp: nowIso,
+      note: `Appointment Letter ${refNo} (v${nextVersionNum}.0) approved by HR.`
+    });
+
+    this.logAudit('APPOINTMENT_LETTER_APPROVED', 'Onboarding', hrUserName, hrUserId, `Approved Appointment Letter ${refNo} v${nextVersionNum}.0 for ${obCase.id}`);
+    this.saveData();
+    this._syncOnboardingRecord(obCase);
+    return obCase;
+  }
+
+  recordOnboardingEmailDelivery(caseId, deliveryResult, recipient, subject, hrUserName = 'HR Admin', hrUserId = 'HR') {
+    const obCase = (this.data.onboardingCases || []).find(c => c.id === caseId);
+    if (!obCase) throw new Error('Onboarding case not found.');
+
+    const nowIso = new Date().toISOString();
+    const isSent = Boolean(deliveryResult?.ok);
+
+    obCase.emailTracking = {
+      ...(obCase.emailTracking || {}),
+      sentTo: recipient,
+      emailSubject: subject,
+      provider: deliveryResult?.provider || 'Unknown',
+      messageId: deliveryResult?.messageId || null,
+      status: isSent ? 'Sent' : 'Delivery Failed',
+      error: isSent ? null : (deliveryResult?.error || 'Email delivery failed.'),
+      sentAt: isSent ? (deliveryResult?.sentAt || nowIso) : (obCase.emailTracking?.sentAt || null),
+      lastAttemptAt: nowIso,
+      attempts: [
+        {
+          timestamp: nowIso,
+          recipient,
+          status: isSent ? 'Sent' : 'Failed',
+          provider: deliveryResult?.provider || 'Unknown',
+          error: isSent ? null : deliveryResult?.error
+        },
+        ...(obCase.emailTracking?.attempts || [])
+      ]
+    };
+
+    if (isSent) {
+      obCase.status = 'Acceptance Pending';
+    }
+    obCase.updatedAt = nowIso;
+    obCase.timeline.unshift({
+      action: isSent ? 'LETTER_EMAIL_SENT' : 'LETTER_EMAIL_FAILED',
+      by: hrUserName,
+      timestamp: nowIso,
+      note: isSent
+        ? `Appointment letter & portal link delivered to ${recipient} via ${deliveryResult.provider}.`
+        : `Email delivery attempt to ${recipient} failed: ${deliveryResult?.error}`
+    });
+
+    this.logAudit(isSent ? 'ONBOARDING_EMAIL_SENT' : 'ONBOARDING_EMAIL_FAILED', 'Onboarding', hrUserName, hrUserId, `${isSent ? 'Sent' : 'Failed'} email to ${recipient} for ${obCase.id}`);
+    this.saveData();
+    this._syncOnboardingRecord(obCase);
+    return obCase;
+  }
+
+  updateOnboardingStatus(caseId, newStatus, remarks = '', hrUserName = 'HR Admin', hrUserId = 'HR') {
+    const obCase = (this.data.onboardingCases || []).find(c => c.id === caseId);
+    if (!obCase) throw new Error('Onboarding case not found.');
+    const nowIso = new Date().toISOString();
+    obCase.status = newStatus;
+    obCase.updatedAt = nowIso;
+    obCase.timeline.unshift({
+      action: 'STATUS_UPDATED',
+      by: hrUserName,
+      timestamp: nowIso,
+      note: `Status updated to "${newStatus}"${remarks ? ': ' + remarks : ''}`
+    });
+    this.logAudit('ONBOARDING_STATUS_UPDATED', 'Onboarding', hrUserName, hrUserId, `Updated ${obCase.id} status to ${newStatus}`);
+    this.saveData();
+    this._syncOnboardingRecord(obCase);
     return obCase;
   }
 
