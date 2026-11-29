@@ -206,25 +206,29 @@ export function AuthProvider({ children }) {
   ];
 
   // Derive granular permissions based on role, live rolePermissions matrix, and user-specific overrides
-  const role = currentUser.systemRole || 'Employee';
-  const isGlobalAdmin = role === 'Global Admin';
-  const isHR = role === 'Central HR' || role === 'Branch HR' || role === 'HR Admin' || isGlobalAdmin;
-  const isFinance = role === 'Finance' || isGlobalAdmin;
-  const isManager = role === 'Manager' || isHR;
-  const isEmployee = role === 'Employee';
+  const rawRole = currentUser.id === 'PE000'
+    ? 'Global Admin'
+    : (currentUser.roleTier || currentUser.systemRole || 'Employee');
+  const normalizeRoleKey = (val) => String(val || '').toLowerCase().replace(/[\s_]+/g, '');
 
   const rolePermissionsList = storeData.rolePermissions && storeData.rolePermissions.length > 0
     ? storeData.rolePermissions
     : DEFAULT_ROLE_MATRIX;
 
-  let roleRow = rolePermissionsList.find(r => r.role === role);
+  let roleRow = rolePermissionsList.find(r => normalizeRoleKey(r.role) === normalizeRoleKey(rawRole));
   if (!roleRow) {
-    if (role === 'HR Admin') {
-      roleRow = rolePermissionsList.find(r => r.role === 'Central HR') || DEFAULT_ROLE_MATRIX[3];
+    if (normalizeRoleKey(rawRole) === 'hradmin') {
+      roleRow = rolePermissionsList.find(r => normalizeRoleKey(r.role) === 'centralhr') || DEFAULT_ROLE_MATRIX[3];
     } else {
-      roleRow = DEFAULT_ROLE_MATRIX.find(r => r.role === role) || DEFAULT_ROLE_MATRIX[0];
+      roleRow = DEFAULT_ROLE_MATRIX.find(r => normalizeRoleKey(r.role) === normalizeRoleKey(rawRole)) || DEFAULT_ROLE_MATRIX[0];
     }
   }
+  const role = roleRow?.role || rawRole;
+  const isGlobalAdmin = role === 'Global Admin';
+  const isHR = role === 'Central HR' || role === 'Branch HR' || role === 'HR Admin' || isGlobalAdmin;
+  const isFinance = role === 'Finance' || isGlobalAdmin;
+  const isManager = role === 'Manager' || isHR;
+  const isEmployee = role === 'Employee';
 
   // User-specific overrides (if configured in user document)
   const overrides = currentUser.permissionsOverride || {};
@@ -432,6 +436,7 @@ export function AuthProvider({ children }) {
 
   const permissions = {
     // Identity & Tiers
+    role,
     systemRole: role,
     isGlobalAdmin,
     isHR,

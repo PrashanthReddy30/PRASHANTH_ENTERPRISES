@@ -36,8 +36,10 @@ export function ProtectedRoute({
   } else if (module === 'recruitment') {
     displayModuleName = 'Hiring & Recruitment Management';
     const allowedRecruitmentRoles = ['Global Admin', 'Central HR', 'HR Admin', 'Branch HR'];
-    const currentRole = permissions.role || '';
-    isAllowed = allowedRecruitmentRoles.includes(currentRole) && permissions.canView('recruitment');
+    const currentRole = permissions.systemRole || permissions.role || '';
+    const recLevel = permissions.roleRow?.rec || '';
+    const hasHrRecruitmentLevel = recLevel === 'Branch' || recLevel === 'Full' || permissions.canManage('recruitment');
+    isAllowed = allowedRecruitmentRoles.includes(currentRole) && permissions.canView('recruitment') && hasHrRecruitmentLevel;
   } else if (module === 'audit') {
     displayModuleName = 'Audit Logs & Reports';
     isAllowed = permissions.canView('audit') || permissions.canViewAuditLogs;
