@@ -16,6 +16,7 @@ import {
 } from './leaveCalculationService.js';
 
 const STORAGE_KEY = 'PE_HRMS_UNIFIED_FIRESTORE_DATA_V1';
+const ONBOARDING_TOKEN_STORAGE_KEY = 'PE_ONBOARDING_TOKEN_MAP_V1';
 
 // Seed Initial Enterprise State
 const initialEnterpriseData = {
