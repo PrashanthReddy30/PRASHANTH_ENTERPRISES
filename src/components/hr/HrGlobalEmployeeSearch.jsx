@@ -124,6 +124,7 @@ export function HrGlobalEmployeeSearch({ isMobile = false }) {
   };
 
   const handleSelectEmployee = (suggestion) => {
+    inputRef.current?.blur();
     setIsOpen(false);
     setSelectedEmployeeForCard(suggestion.raw || suggestion);
   };
