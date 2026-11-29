@@ -106,12 +106,45 @@ export function OnboardingTrackingDashboard() {
     }
   };
 
-  // Pipeline Metrics
-  const draftCount = cases.filter(c => c.status === 'Draft').length;
-  const invitedCount = cases.filter(c => c.status === 'Invitation Sent' || c.status === 'Pending Employee Action').length;
-  const submittedCount = cases.filter(c => c.status === 'Documents Submitted' || c.status === 'Pending HR Verification').length;
-  const verifiedCount = cases.filter(c => c.status === 'Verification Completed').length;
-  const completedCount = cases.filter(c => c.status === 'Onboarding Completed').length;
+  // 7 Enterprise Onboarding KPIs
+  const totalOnboardingCount = cases.length;
+  const pendingOnboardingCount = cases.filter(c => !['Joining Confirmed', 'Onboarding Completed', 'Completed', 'Cancelled', 'Declined'].includes(c.status)).length;
+  const docsPendingCount = cases.filter(c => ['Draft', 'In Progress', 'Documents Pending', 'Pending'].includes(c.status)).length;
+  const lettersPendingCount = cases.filter(c => !c.appointmentLetter?.approved && !['Joining Confirmed', 'Onboarding Completed', 'Completed', 'Cancelled'].includes(c.status)).length;
+  const lettersSentCount = cases.filter(c => c.emailTracking?.status === 'Sent' || ['Letter Sent', 'Invitation Sent', 'Acceptance Pending', 'Accepted'].includes(c.status)).length;
+  const acceptancePendingCount = cases.filter(c => ['Letter Sent', 'Invitation Sent', 'Acceptance Pending', 'Pending'].includes(c.status)).length;
+  const joiningConfirmedCount = cases.filter(c => ['Joining Confirmed', 'Onboarding Completed', 'Completed'].includes(c.status)).length;
+
+  // Department-wise summary
+  const deptSummary = useMemo(() => {
+    const map = {};
+    cases.forEach(c => {
+      const dept = c.employment?.department || c.candidateInfo?.department || 'General';
+      if (!map[dept]) map[dept] = { total: 0, confirmed: 0, active: 0 };
+      map[dept].total += 1;
+      if (['Joining Confirmed', 'Onboarding Completed', 'Completed'].includes(c.status)) map[dept].confirmed += 1;
+      else map[dept].active += 1;
+    });
+    return Object.entries(map);
+  }, [cases]);
+
+  // Recent activities across all cases
+  const recentActivities = useMemo(() => {
+    const list = [];
+    cases.forEach(c => {
+      (c.timeline || []).slice(0, 2).forEach(t => {
+        list.push({
+          caseId: c.id,
+          name: c.personal?.fullName || c.candidateInfo?.name || 'Candidate',
+          action: t.action,
+          note: t.note,
+          by: t.by,
+          timestamp: t.timestamp
+        });
+      });
+    });
+    return list.sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0)).slice(0, 6);
+  }, [cases]);
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -155,61 +188,78 @@ export function OnboardingTrackingDashboard() {
         </div>
       </div>
 
-      {/* 5 Status Pipeline Metric Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <div 
-          onClick={() => setStatusFilter(statusFilter === 'Draft' ? 'ALL' : 'Draft')}
-          className={`p-4 rounded-xl border cursor-pointer transition ${
-            statusFilter === 'Draft' ? 'bg-slate-800 text-white border-slate-700 shadow-md' : 'bg-white border-slate-200 hover:border-slate-300'
-          }`}
-        >
-          <span className="text-[11px] font-bold uppercase tracking-wider opacity-70 block">Drafts</span>
-          <span className="text-2xl font-black">{draftCount}</span>
-          <span className="text-[10px] opacity-60 block mt-0.5">Being prepared by HR</span>
+      {/* 7 Enterprise Onboarding KPI Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+        {[
+          { label: 'Total Onboarding', val: totalOnboardingCount, filter: 'ALL', sub: 'All cases', cls: 'text-slate-900' },
+          { label: 'Pending Onboarding', val: pendingOnboardingCount, filter: 'In Progress', sub: 'Active pipeline', cls: 'text-brand-700' },
+          { label: 'Docs Pending', val: docsPendingCount, filter: 'Documents Pending', sub: 'Awaiting uploads', cls: 'text-amber-700' },
+          { label: 'Letters Pending', val: lettersPendingCount, filter: 'Pending Approval', sub: 'Needs HR approval', cls: 'text-purple-700' },
+          { label: 'Letters Sent', val: lettersSentCount, filter: 'Letter Sent', sub: 'Dispatched via email', cls: 'text-blue-700' },
+          { label: 'Acceptance Pending', val: acceptancePendingCount, filter: 'Acceptance Pending', sub: 'Awaiting e-Sign', cls: 'text-orange-700' },
+          { label: 'Joining Confirmed', val: joiningConfirmedCount, filter: 'Joining Confirmed', sub: 'Activated in 360', cls: 'text-emerald-700' }
+        ].map(kpi => (
+          <div
+            key={kpi.label}
+            onClick={() => setStatusFilter(statusFilter === kpi.filter ? 'ALL' : kpi.filter)}
+            className={`p-3.5 rounded-xl border cursor-pointer transition ${
+              statusFilter === kpi.filter ? 'bg-slate-900 text-white border-slate-800 shadow-md' : 'bg-white border-slate-200 hover:border-slate-300'
+            }`}
+          >
+            <span className="text-[10px] font-bold uppercase tracking-wider opacity-70 block truncate">{kpi.label}</span>
+            <span className={`text-2xl font-black mt-0.5 block ${statusFilter === kpi.filter ? 'text-white' : kpi.cls}`}>{kpi.val}</span>
+            <span className="text-[10px] opacity-60 block mt-0.5 truncate">{kpi.sub}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* Department Summary, Joining Timeline & Recent Activities */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs space-y-2.5">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">Department-Wise Summary</h3>
+          <div className="space-y-2">
+            {deptSummary.map(([dept, stats]) => (
+              <div key={dept} className="flex items-center justify-between text-xs bg-slate-50 rounded-lg px-3 py-2 border border-slate-100">
+                <span className="font-semibold text-slate-800 truncate">{dept}</span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">{stats.active} Active</span>
+                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">{stats.confirmed} Joined</span>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
 
-        <div 
-          onClick={() => setStatusFilter(statusFilter === 'Invitation Sent' ? 'ALL' : 'Invitation Sent')}
-          className={`p-4 rounded-xl border cursor-pointer transition ${
-            statusFilter === 'Invitation Sent' ? 'bg-blue-600 text-white border-blue-500 shadow-md' : 'bg-white border-slate-200 hover:border-blue-300'
-          }`}
-        >
-          <span className="text-[11px] font-bold uppercase tracking-wider opacity-70 block">Invitations Sent</span>
-          <span className="text-2xl font-black">{invitedCount}</span>
-          <span className="text-[10px] opacity-60 block mt-0.5">Awaiting candidate action</span>
+        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs space-y-2.5">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">Candidate Joining Timeline</h3>
+          <div className="space-y-2 max-h-44 overflow-y-auto">
+            {cases.slice(0, 5).map(c => (
+              <div key={c.id} className="flex items-center justify-between text-xs bg-slate-50 rounded-lg px-3 py-2 border border-slate-100">
+                <div className="truncate">
+                  <p className="font-bold text-slate-800 truncate">{c.personal?.fullName || c.candidateInfo?.name}</p>
+                  <p className="text-[10px] text-slate-500">DOJ: {c.employment?.dateOfJoining || 'TBD'}</p>
+                </div>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getOnboardingStatusStyle(c.status)}`}>
+                  {c.status}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
 
-        <div 
-          onClick={() => setStatusFilter(statusFilter === 'Documents Submitted' ? 'ALL' : 'Documents Submitted')}
-          className={`p-4 rounded-xl border cursor-pointer transition ${
-            statusFilter === 'Documents Submitted' ? 'bg-amber-600 text-white border-amber-500 shadow-md' : 'bg-white border-slate-200 hover:border-amber-300'
-          }`}
-        >
-          <span className="text-[11px] font-bold uppercase tracking-wider opacity-70 block">Docs Submitted</span>
-          <span className="text-2xl font-black text-amber-600">{submittedCount}</span>
-          <span className="text-[10px] opacity-60 block mt-0.5">Pending HR verification</span>
-        </div>
-
-        <div 
-          onClick={() => setStatusFilter(statusFilter === 'Verification Completed' ? 'ALL' : 'Verification Completed')}
-          className={`p-4 rounded-xl border cursor-pointer transition ${
-            statusFilter === 'Verification Completed' ? 'bg-purple-600 text-white border-purple-500 shadow-md' : 'bg-white border-slate-200 hover:border-purple-300'
-          }`}
-        >
-          <span className="text-[11px] font-bold uppercase tracking-wider opacity-70 block">Verified</span>
-          <span className="text-2xl font-black text-purple-600">{verifiedCount}</span>
-          <span className="text-[10px] opacity-60 block mt-0.5">Ready for final activation</span>
-        </div>
-
-        <div 
-          onClick={() => setStatusFilter(statusFilter === 'Onboarding Completed' ? 'ALL' : 'Onboarding Completed')}
-          className={`p-4 rounded-xl border cursor-pointer transition ${
-            statusFilter === 'Onboarding Completed' ? 'bg-emerald-600 text-white border-emerald-500 shadow-md' : 'bg-white border-slate-200 hover:border-emerald-300'
-          }`}
-        >
-          <span className="text-[11px] font-bold uppercase tracking-wider opacity-70 block">Completed</span>
-          <span className="text-2xl font-black text-emerald-600">{completedCount}</span>
-          <span className="text-[10px] opacity-60 block mt-0.5">Active in Employee 360</span>
+        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs space-y-2.5">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">Recent Onboarding Activities</h3>
+          <div className="space-y-2 max-h-44 overflow-y-auto">
+            {recentActivities.map((act, idx) => (
+              <div key={idx} className="text-[11px] bg-slate-50 rounded-lg px-3 py-2 border border-slate-100">
+                <div className="flex justify-between font-bold text-slate-800">
+                  <span className="truncate">{act.name}</span>
+                  <span className="text-[10px] text-slate-400">{act.timestamp ? new Date(act.timestamp).toLocaleDateString('en-IN') : ''}</span>
+                </div>
+                <p className="text-slate-600 truncate mt-0.5">{act.note}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
