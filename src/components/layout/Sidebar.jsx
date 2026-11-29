@@ -74,7 +74,7 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
     if (roleTier === 'Finance') {
       sectionTitle = 'Finance & Payroll Hub';
       navItems = [
-        { name: 'Payroll & Compensation', path: '/hr/payroll', icon: DollarSign, description: 'Disbursement & Compensation' },
+        { name: 'Payroll & Compensation', path: '/finance-hub/payroll', icon: DollarSign, description: 'Disbursement & Compensation' },
         { name: 'Financial Audit Logs', path: '/hr/reports', icon: FileText, description: 'Financial Reports & Logs' }
       ];
     } else if (roleTier === 'Manager') {

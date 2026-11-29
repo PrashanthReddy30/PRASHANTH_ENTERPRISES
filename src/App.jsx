@@ -103,6 +103,12 @@ export function App() {
               <Route path="branch-monitor" element={<BranchMonitor />} />
             </Route>
 
+            {/* 4. Finance / Accountant Portal */}
+            <Route path="finance-hub">
+              <Route index element={<Navigate to="/finance-hub/payroll" replace />} />
+              <Route path="payroll" element={<ProtectedRoute module="payroll"><FinancePayrollManagement /></ProtectedRoute>} />
+            </Route>
+
             {/* Fallback */}
             <Route path="*" element={<Navigate to="/home" replace />} />
           </Route>
