@@ -48,6 +48,45 @@ export function HrGlobalEmployeeSearch({ isMobile = false }) {
 
   const containerRef = useRef(null);
   const inputRef = useRef(null);
+  const viewportRestoreTimerRef = useRef(null);
+
+  const lockViewportZoomTemporarily = () => {
+    if (typeof document === 'undefined') return;
+    if (viewportRestoreTimerRef.current) {
+      clearTimeout(viewportRestoreTimerRef.current);
+      viewportRestoreTimerRef.current = null;
+    }
+    const meta = document.querySelector('meta[name="viewport"]');
+    if (!meta) return;
+    const currentScale = window.visualViewport?.scale || 1;
+    meta.setAttribute(
+      'content',
+      `width=device-width, initial-scale=1.0, maximum-scale=${currentScale}, user-scalable=yes, viewport-fit=cover`
+    );
+  };
+
+  const restoreViewportZoom = () => {
+    if (typeof document === 'undefined') return;
+    if (viewportRestoreTimerRef.current) {
+      clearTimeout(viewportRestoreTimerRef.current);
+      viewportRestoreTimerRef.current = null;
+    }
+    const meta = document.querySelector('meta[name="viewport"]');
+    if (!meta) return;
+    meta.setAttribute(
+      'content',
+      'width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover'
+    );
+  };
+
+  useEffect(() => {
+    return () => {
+      if (viewportRestoreTimerRef.current) {
+        clearTimeout(viewportRestoreTimerRef.current);
+      }
+      restoreViewportZoom();
+    };
+  }, []);
 
   // Debounced search query
   useEffect(() => {
