@@ -271,7 +271,7 @@ export function AuthProvider({ children }) {
       case 'aud':
         return !isNone(audVal) && audVal !== 'None';
       case 'branchMonitor':
-        return isGlobalAdmin || (!isNone(audVal) && (scopeVal === 'All Hubs' || scopeVal === 'Company-Wide'));
+        return isGlobalAdmin || (!isNone(branchMonitorVal) && branchMonitorVal !== 'None');
       case 'settings':
         return isGlobalAdmin;
       default:
