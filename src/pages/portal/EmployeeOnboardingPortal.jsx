@@ -21,7 +21,7 @@ import {
   Briefcase
 } from 'lucide-react';
 import { hrmStore } from '../../services/hrmDataStore';
-import { populateDocumentText, DEFAULT_ONBOARDING_TEMPLATES } from '../../services/onboardingService';
+import { populateDocumentText, DEFAULT_ONBOARDING_TEMPLATES, downloadLetterAsPdfPrintView } from '../../services/onboardingService';
 
 export function EmployeeOnboardingPortal() {
   const { token } = useParams();
@@ -45,6 +45,8 @@ export function EmployeeOnboardingPortal() {
   const [typedSignature, setTypedSignature] = useState('');
   const [drawnSignatureData, setDrawnSignatureData] = useState(null);
   const [declarationAgreed, setDeclarationAgreed] = useState(false);
+  const [acceptanceDecision, setAcceptanceDecision] = useState('Accepted'); // 'Accepted' | 'Declined'
+  const [declineReason, setDeclineReason] = useState('');
 
   const canvasRef = useRef(null);
   const isDrawing = useRef(false);
@@ -172,11 +174,15 @@ export function EmployeeOnboardingPortal() {
         emergencyContact: emergencyData,
         statutoryForms: statutoryData,
         documents: onboardingCase.documents,
-        signature: finalSignature
+        signature: finalSignature,
+        decision: acceptanceDecision,
+        declineReason,
+        documentVersion: onboardingCase.appointmentLetter?.version || '1.0',
+        letterReference: onboardingCase.appointmentLetter?.referenceNumber || ''
       });
 
       setIsSubmittedSuccess(true);
-      showToast('Onboarding packet submitted successfully to HR!');
+      showToast(acceptanceDecision === 'Declined' ? 'Offer decline response recorded.' : 'Onboarding packet submitted successfully to HR!');
     } catch (err) {
       showToast(`Submission failed: ${err.message}`, 'error');
     } finally {

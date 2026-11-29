@@ -88,6 +88,12 @@ export function App() {
               <Route path="recruitment" element={<ProtectedRoute module="recruitment"><RecruitmentManagement /></ProtectedRoute>} />
               <Route path="onboarding" element={<ProtectedRoute module="recruitment"><NewEmployeeOnboarding /></ProtectedRoute>} />
               <Route path="onboarding-tracker" element={<ProtectedRoute module="recruitment"><OnboardingTrackingDashboard /></ProtectedRoute>} />
+              <Route path="onboarding/documents" element={<ProtectedRoute module="recruitment"><DocumentCollectionPage /></ProtectedRoute>} />
+              <Route path="onboarding/letters" element={<ProtectedRoute module="recruitment"><AppointmentLettersPage /></ProtectedRoute>} />
+              <Route path="onboarding/agreements" element={<ProtectedRoute module="recruitment"><AgreementsPoliciesPage /></ProtectedRoute>} />
+              <Route path="onboarding/acceptance" element={<ProtectedRoute module="recruitment"><EmployeeAcceptancePage /></ProtectedRoute>} />
+              <Route path="onboarding/confirmation" element={<ProtectedRoute module="recruitment"><JoiningConfirmationPage /></ProtectedRoute>} />
+              <Route path="onboarding/history" element={<ProtectedRoute module="recruitment"><OnboardingHistoryPage /></ProtectedRoute>} />
               <Route path="departments" element={<DepartmentsBranches />} />
               <Route path="approvals" element={<ProtectedRoute module="leaves" requireApproval={true}><HrApprovals /></ProtectedRoute>} />
               <Route path="celebrations" element={<CelebrationAutomation />} />
