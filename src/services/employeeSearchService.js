@@ -93,20 +93,15 @@ export async function searchEmployees(rawQuery, currentUser, options = {}) {
       const employeesRef = collection(db, 'employees');
       let firestoreQuery;
 
-      // Apply branch isolation constraint at query level based on live Matrix permission
-      const { ve } = getLiveEmployeePerm(currentUser);
-      if (ve === 'Branch' && currentUser?.branchId) {
-        firestoreQuery = query(
-          employeesRef,
-          where('branchId', '==', currentUser.branchId),
-          limit(maxResults)
-        );
-      } else {
-        firestoreQuery = query(
-          employeesRef,
-          limit(maxResults)
-        );
+      // Query workforce records when searchAccess !== 'None'
+      const { searchAccess } = getLiveEmployeePerm(currentUser);
+      if (searchAccess === 'None') {
+        return [];
       }
+      firestoreQuery = query(
+        employeesRef,
+        limit(maxResults)
+      );
 
       const snapshot = await getDocs(firestoreQuery);
       if (!snapshot.empty) {
@@ -115,7 +110,7 @@ export async function searchEmployees(rawQuery, currentUser, options = {}) {
           const emp = { id: doc.id, ...doc.data() };
           if (matchesEmployeeCriteria(emp, queryLower, queryDigits)) {
             if (isAuthorizedForEmployee(currentUser, emp)) {
-              firestoreResults.push(formatEmployeeSuggestion(emp));
+              firestoreResults.push(formatEmployeeSuggestion(emp, currentUser));
             }
           }
         });
