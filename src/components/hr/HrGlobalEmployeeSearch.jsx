@@ -158,7 +158,7 @@ export function HrGlobalEmployeeSearch({ isMobile = false }) {
           onKeyDown={handleKeyDown}
           placeholder="Search employee by Name, Mobile Number, Employee ID or Gmail..."
           aria-label="Search employee by Name, Mobile Number, Employee ID or Gmail"
-          className="w-full rounded-xl border border-slate-200 bg-slate-50/90 py-2 pl-10 pr-10 text-xs font-medium text-slate-800 placeholder-slate-400 outline-none transition focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-500/20 shadow-2xs"
+          className="w-full rounded-xl border border-slate-200 bg-slate-50/90 py-2 pl-10 pr-10 text-base md:text-sm font-medium text-slate-800 placeholder-slate-400 outline-none transition focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-500/20 shadow-2xs"
         />
 
         {/* Status indicator: Loader or Clear Button */}
@@ -182,7 +182,7 @@ export function HrGlobalEmployeeSearch({ isMobile = false }) {
       {/* Autocomplete / Suggestions Dropdown */}
       {isOpen && query.trim().length > 0 && (
         <div 
-          className="absolute left-0 right-0 top-full mt-2 z-50 max-h-96 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl ring-1 ring-black/5 animate-slide-up"
+          className="fixed left-3 right-3 top-28 sm:top-auto sm:absolute sm:left-0 sm:right-0 sm:top-full sm:mt-2 z-50 max-h-[60vh] sm:max-h-96 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl ring-1 ring-black/5 animate-slide-up"
         >
           {/* Header Bar */}
           <div className="flex items-center justify-between border-b border-slate-100 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -194,7 +194,7 @@ export function HrGlobalEmployeeSearch({ isMobile = false }) {
                 • {branchRestrictionNotice}
               </span>
             ) : (
-              <span className="text-brand-600 font-semibold hidden sm:inline lowercase">
+              <span className="text-brand-600 font-semibold hidden sm:block lowercase">
                 Use ↑↓ to navigate • Enter to select
               </span>
             )}
@@ -244,16 +244,16 @@ export function HrGlobalEmployeeSearch({ isMobile = false }) {
                       />
                       
                       {/* Name, ID, Designation & Branch */}
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <p className="text-xs font-bold text-slate-900 group-hover:text-brand-700 truncate">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="text-xs font-bold text-slate-900 group-hover:text-brand-700 break-words">
                             {suggestion.name}
                           </p>
                           <span className="font-mono text-[10px] font-bold text-brand-700 bg-brand-50 border border-brand-200 px-1.5 py-0.2 rounded shrink-0">
                             {suggestion.employeeId || suggestion.id}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                        <p className="text-[11px] text-slate-500 break-words mt-0.5">
                           {suggestion.designation || suggestion.role} • {suggestion.department}
                         </p>
                         <div className="flex items-center gap-2 mt-0.5 text-[10px] text-slate-400">
