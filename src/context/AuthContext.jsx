@@ -374,7 +374,7 @@ export function AuthProvider({ children }) {
       return true;
     }
 
-    if (payVal === 'Full Process' || payVal === 'Full Audit') {
+    if (payVal === 'Full Process' || payVal === 'Full Proc' || payVal === 'Full Audit') {
       if (targetEmployee && scopeVal === 'Assigned Hub') {
         const userBranch = currentUser.branchScope || currentUser.branch || '';
         const targetBranch = targetEmployee.branch || targetEmployee.workLocation || '';
@@ -510,6 +510,15 @@ export function AuthProvider({ children }) {
 
     // Core Checkers
     getPermission,
+    checkAccess: (moduleKey, action = 'view') => {
+      if (isGlobalAdmin) return true;
+      if (action === 'manage' || action === 'edit' || action === 'create' || action === 'delete') {
+        return canManage(moduleKey);
+      }
+      if (action === 'approve') return canApproveLeaves();
+      if (action === 'process') return hasPayrollAccess(null, 'process');
+      return canView(moduleKey);
+    },
     canView,
     canManage,
     canApproveLeaves,
@@ -838,5 +847,17 @@ export function useAuth() {
 export function usePermissions() {
   const context = useAuth();
   return context.permissions;
+}
+
+export function useRBAC() {
+  const context = useAuth();
+  return {
+    ...context.permissions,
+    currentUser: context.currentUser,
+    roleRow: context.permissions.roleRow,
+    checkAccess: context.permissions.checkAccess,
+    getPermission: context.permissions.getPermission,
+    getBranchScope: context.permissions.getBranchScope
+  };
 }
 
