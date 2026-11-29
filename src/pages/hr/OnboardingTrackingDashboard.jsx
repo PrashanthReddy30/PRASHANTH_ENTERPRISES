@@ -285,11 +285,9 @@ export function OnboardingTrackingDashboard() {
             className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold bg-white text-slate-800"
           >
             <option value="ALL">All Statuses ({cases.length})</option>
-            <option value="Draft">Draft</option>
-            <option value="Invitation Sent">Invitation Sent</option>
-            <option value="Documents Submitted">Documents Submitted</option>
-            <option value="Verification Completed">Verification Completed</option>
-            <option value="Onboarding Completed">Onboarding Completed</option>
+            {ONBOARDING_STATUSES.map(st => (
+              <option key={st} value={st}>{st}</option>
+            ))}
           </select>
         </div>
       </div>
