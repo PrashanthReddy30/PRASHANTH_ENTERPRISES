@@ -199,14 +199,16 @@ export function EmployeeBasicInfoCard({ employee, onClose, onSelectFullDetails, 
           >
             Close
           </button>
-          <button
-            type="button"
-            onClick={handleViewFullDetails}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-700 transition"
-          >
-            <span>View Full Details</span>
-            <ExternalLink className="h-3.5 w-3.5" />
-          </button>
+          {canViewFullDetails && (
+            <button
+              type="button"
+              onClick={handleViewFullDetails}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-700 transition"
+            >
+              <span>View Full Details</span>
+              <ExternalLink className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       </div>
     </div>
