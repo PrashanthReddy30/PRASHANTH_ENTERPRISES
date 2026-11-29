@@ -18,6 +18,7 @@ import {
 
 const STORAGE_KEY = 'PE_HRMS_UNIFIED_FIRESTORE_DATA_V1';
 const ONBOARDING_TOKEN_STORAGE_KEY = 'PE_ONBOARDING_TOKEN_MAP_V1';
+const ROLE_MATRIX_CACHE_KEY = 'PE_ROLE_MATRIX_CACHE_V1';
 
 // Seed Initial Enterprise State
 const initialEnterpriseData = {
@@ -1716,6 +1717,15 @@ export class HrmDataEngine {
           if (!parsed.rolePermissions || parsed.rolePermissions.length === 0) {
             parsed.rolePermissions = JSON.parse(JSON.stringify(initialEnterpriseData.rolePermissions));
           }
+          try {
+            const cachedMatrixRaw = localStorage.getItem(ROLE_MATRIX_CACHE_KEY);
+            if (cachedMatrixRaw) {
+              const cachedMatrix = JSON.parse(cachedMatrixRaw);
+              if (Array.isArray(cachedMatrix) && cachedMatrix.length > 0) {
+                parsed.rolePermissions = cachedMatrix;
+              }
+            }
+          } catch (e) {}
           if (!parsed.payrollRuns || parsed.payrollRuns.length < initialEnterpriseData.payrollRuns.length) {
             parsed.payrollRuns = JSON.parse(JSON.stringify(initialEnterpriseData.payrollRuns));
           } else {
