@@ -422,7 +422,8 @@ export function FinancePayrollManagement() {
   }, [storeData.reimbursementClaims, selectedHub, claimCategoryFilter, claimStatusFilter]);
 
   return (
-    <div className="space-y-6 animate-fade-in pb-12">
+    /* Scoped negative top margin offsets shared Layout <main> top padding so Finance content starts right below the header */
+    <div className="-mt-1 sm:-mt-2.5 md:-mt-3 space-y-3.5 animate-fade-in pb-4">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-xs font-semibold text-white shadow-2xl ring-1 ring-white/10 animate-slide-up">
