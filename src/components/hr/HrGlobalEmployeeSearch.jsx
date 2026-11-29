@@ -36,7 +36,8 @@ import { EmployeeBasicInfoCard } from './EmployeeBasicInfoCard';
  * - Direct selection opens Employee Basic Information Card
  */
 export function HrGlobalEmployeeSearch({ isMobile = false }) {
-  const { currentUser } = useAuth();
+  const { currentUser, permissions } = useAuth();
+  const searchAccess = permissions?.isGlobalAdmin ? 'Full' : (permissions?.roleRow?.searchAccess || 'Basic');
 
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState([]);
@@ -135,9 +136,9 @@ export function HrGlobalEmployeeSearch({ isMobile = false }) {
     inputRef.current?.focus();
   };
 
-  const branchRestrictionNotice = currentUser?.systemRole === 'Branch HR' 
-    ? `Searching ${currentUser.branch} Hub records` 
-    : null;
+  const branchRestrictionNotice = searchAccess === 'Basic'
+    ? 'Basic Directory View'
+    : (searchAccess === 'Branch' ? `Full 360° for ${currentUser?.branch || 'Assigned'} Hub` : null);
 
   return (
     <div ref={containerRef} className="relative w-full">
@@ -286,6 +287,7 @@ export function HrGlobalEmployeeSearch({ isMobile = false }) {
       {selectedEmployeeForCard && (
         <EmployeeBasicInfoCard
           employee={selectedEmployeeForCard}
+          canViewFullDetails={canOpenFullProfileFromSearch(currentUser, selectedEmployeeForCard)}
           onClose={() => setSelectedEmployeeForCard(null)}
         />
       )}

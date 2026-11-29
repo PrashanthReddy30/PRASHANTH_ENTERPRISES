@@ -24,7 +24,7 @@ import { useNavigate } from 'react-router-dom';
  * - Clean 2-column detail grid
  * - Navigates directly to Employee 360° Profile (/hr/employees/:id/profile)
  */
-export function EmployeeBasicInfoCard({ employee, onClose, onSelectFullDetails }) {
+export function EmployeeBasicInfoCard({ employee, onClose, onSelectFullDetails, canViewFullDetails = false }) {
   const navigate = useNavigate();
 
   // Close on Escape key press
