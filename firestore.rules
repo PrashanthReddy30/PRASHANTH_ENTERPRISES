@@ -172,16 +172,37 @@ service cloud.firestore {
 
     // 8. New Employee Onboarding & KYC Documents
     match /onboarding_cases/{caseId} {
-      allow read: if isGlobalAdmin()
+      allow get: if isGlobalAdmin()
         || isCentralHR()
         || (isBranchHR() && resource.data.employment.branch == callerBranch())
-        || (isSignedIn() && resource.data.candidateId == request.auth.uid);
+        || (isSignedIn() && resource.data.candidateId == request.auth.uid)
+        || (resource.data.token is string && resource.data.token.size() > 8);
 
-      allow write: if isGlobalAdmin() || isCentralHR() || isBranchHR();
+      allow list: if isGlobalAdmin()
+        || isCentralHR()
+        || (isBranchHR() && resource.data.employment.branch == callerBranch());
+
+      allow create, delete: if isGlobalAdmin() || isCentralHR() || isBranchHR();
+
+      allow update: if isGlobalAdmin()
+        || isCentralHR()
+        || isBranchHR()
+        || (resource.data.token is string && request.resource.data.token == resource.data.token);
 
       match /documents/{docId} {
         allow read, write: if isGlobalAdmin() || isCentralHR() || isBranchHR() || isSignedIn();
       }
+    }
+
+    // Token-keyed Public Onboarding Invites (Exact token ID lookup only; list is denied)
+    match /onboardingInvites/{token} {
+      allow get: if true;
+      allow list: if isGlobalAdmin() || isCentralHR() || isBranchHR();
+      allow create, delete: if isGlobalAdmin() || isCentralHR() || isBranchHR();
+      allow update: if isGlobalAdmin()
+        || isCentralHR()
+        || isBranchHR()
+        || (resource.data.token == token && request.resource.data.token == token);
     }
 
     match /onboarding_templates/{templateId} {
