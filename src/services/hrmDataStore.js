@@ -1999,10 +1999,10 @@ export class HrmDataEngine {
       });
       this.syncListeners.push(unsubOnbTpl);
 
-      // 11. Real-time Role Permissions Matrix Listener
-      const unsubRoles = onSnapshot(doc(db, 'system_config', 'role_permissions'), (snapshot) => {
+      // 11. Real-time Role Permissions Matrix Listeners (system_config/role_permissions & settings/roleMatrix)
+      const applyRemoteMatrix = (snapshot) => {
         try {
-          if (snapshot.exists() && snapshot.data().roles) {
+          if (snapshot.exists() && Array.isArray(snapshot.data().roles) && snapshot.data().roles.length > 0) {
             this.data.rolePermissions = snapshot.data().roles;
             this.saveDataLocallyOnly();
             this.notifySubscribers();
@@ -2010,8 +2010,10 @@ export class HrmDataEngine {
         } catch (err) {
           console.warn('[Firebase Live Sync] Role permissions listener error:', err);
         }
-      });
-      this.syncListeners.push(unsubRoles);
+      };
+      const unsubRoles = onSnapshot(doc(db, 'system_config', 'role_permissions'), applyRemoteMatrix);
+      const unsubRoleMatrix = onSnapshot(doc(db, 'settings', 'roleMatrix'), applyRemoteMatrix);
+      this.syncListeners.push(unsubRoles, unsubRoleMatrix);
 
     } catch (error) {
       console.warn('[Firebase Live Sync] Initialization warning:', error);
@@ -2953,11 +2955,13 @@ export class HrmDataEngine {
       `Global Admin updated enterprise role-based access matrix across 6 tiers. Live permissions enforced.`
     );
     this.saveData();
-    this.syncDocToFirebase('system_config', 'role_permissions', {
+    const matrixPayload = {
       roles: newRoleMatrix,
       updatedAt: new Date().toISOString(),
       updatedBy: adminUserName
-    });
+    };
+    this.syncDocToFirebase('system_config', 'role_permissions', matrixPayload);
+    this.syncDocToFirebase('settings', 'roleMatrix', matrixPayload);
     return this.data.rolePermissions;
   }
 
