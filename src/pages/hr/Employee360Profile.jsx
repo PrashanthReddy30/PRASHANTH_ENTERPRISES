@@ -147,10 +147,13 @@ export function Employee360Profile({ employeeId: propEmployeeId, onBack: propOnB
     );
   }
 
-  // Branch isolation check: Branch HR can only access records in their authorized branch
-  const isBranchAuthorized = currentUser?.systemRole === 'Branch HR'
-    ? employee.branchId === currentUser.branchId
-    : true;
+  // Matrix-driven branch isolation check (honors 'Full' vs 'Branch' vs 'Team' vs 'Self')
+  const vePerm = permissions?.getPermission ? permissions.getPermission(currentUser, 'viewEmployees') : 'Full';
+  const isBranchAuthorized = permissions?.isGlobalAdmin
+    || vePerm === 'Full'
+    || employee.id === currentUser?.id
+    || (vePerm === 'Branch' && employee.branchId === currentUser?.branchId)
+    || (vePerm === 'Team' && (employee.managerId === currentUser?.id || employee.reportingManagerId === currentUser?.id));
 
   if (!isBranchAuthorized) {
     return (
