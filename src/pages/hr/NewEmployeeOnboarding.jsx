@@ -1668,8 +1668,19 @@ export function NewEmployeeOnboarding() {
 
               <div>
                 <label className="font-bold text-slate-700 block mb-1">Unique Portal Access Link</label>
-                <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg font-mono text-[11px] text-brand-700 truncate">
-                  {portalLink}
+                <div className="flex items-center justify-between gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
+                  <span className="font-mono text-[11px] text-brand-700 truncate">
+                    {portalLink}
+                  </span>
+                  <a
+                    href={portalLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => hrmStore.ensureOnboardingCasePersisted(onboardingCase, currentUser?.name, currentUser?.id)}
+                    className="shrink-0 text-[11px] font-bold text-brand-600 hover:text-brand-800 underline"
+                  >
+                    Access Secure Employee Onboarding Portal &rarr;
+                  </a>
                 </div>
               </div>
 
