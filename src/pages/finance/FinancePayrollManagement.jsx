@@ -627,8 +627,8 @@ export function FinancePayrollManagement() {
 
       {/* GST, FINANCIAL REPORTS, APPROVALS & SETTINGS MODULE */}
       {deptModule === 'gstReports' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-3">
             <h3 className="text-base font-bold text-slate-900">GST & Tax Compliance (GSTR-1 / GSTR-3B)</h3>
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
