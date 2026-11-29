@@ -542,18 +542,18 @@ service cloud.firestore {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
-                    <th className="py-3 px-3">Role Tier</th>
-                    <th className="py-3 px-3">Assigned Users</th>
-                    <th className="py-3 px-2 text-center">View Employees</th>
-                    <th className="py-3 px-2 text-center">Manage Employees</th>
-                    <th className="py-3 px-2 text-center">Attendance Logs</th>
-                    <th className="py-3 px-2 text-center">Approve Leaves</th>
-                    <th className="py-3 px-2 text-center">Payroll Access</th>
-                    <th className="py-3 px-2 text-center">Recruitment</th>
-                    <th className="py-3 px-2 text-center">Audit Logs</th>
-                    <th className="py-3 px-2 text-center">Branch Monitor</th>
-                    <th className="py-3 px-2 text-center">Branch Scope</th>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-[10px] font-semibold text-slate-600 uppercase leading-tight tracking-tight">
+                    <th className="py-2.5 px-2 whitespace-nowrap">Role Tier</th>
+                    <th className="py-2.5 px-2 whitespace-nowrap">Assigned<br />Users</th>
+                    <th className="py-2.5 px-1 text-center">View<br />Employees</th>
+                    <th className="py-2.5 px-1 text-center">Manage<br />Employees</th>
+                    <th className="py-2.5 px-1 text-center">Attendance<br />Logs</th>
+                    <th className="py-2.5 px-1 text-center">Approve<br />Leaves</th>
+                    <th className="py-2.5 px-1 text-center">Payroll<br />Access</th>
+                    <th className="py-2.5 px-1 text-center">Recruit-<br />ment</th>
+                    <th className="py-2.5 px-1 text-center">Audit<br />Logs</th>
+                    <th className="py-2.5 px-1 text-center">Branch<br />Monitor</th>
+                    <th className="py-2.5 px-1 text-center">Branch<br />Scope</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -566,11 +566,11 @@ service cloud.firestore {
                     return (
                       <tr key={r.role} className="hover:bg-slate-50/60 transition-colors">
                         {/* ROLE TIER */}
-                        <td className="py-3 px-3 font-bold text-slate-900 whitespace-nowrap">
-                          <div className="flex items-center gap-1.5">
-                            <span>{r.role}</span>
+                        <td className="py-2.5 px-2 font-bold text-slate-900 whitespace-nowrap">
+                          <div className="flex flex-col items-start gap-0.5">
+                            <span className="text-[11px]">{r.role}</span>
                             {isGlobalAdminRow && (
-                              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800 uppercase flex items-center gap-0.5">
+                              <span className="rounded bg-amber-100 px-1.5 py-0.2 text-[9px] font-bold text-amber-800 uppercase inline-flex items-center gap-0.5">
                                 <Lock className="w-2.5 h-2.5" /> Locked
                               </span>
                             )}
@@ -578,10 +578,10 @@ service cloud.firestore {
                         </td>
 
                         {/* ASSIGNED USERS COLUMN */}
-                        <td className="py-3 px-3 whitespace-nowrap">
-                          <div className="relative flex items-center gap-2">
+                        <td className="py-2.5 px-2 whitespace-nowrap">
+                          <div className="relative flex items-center gap-1.5">
                             {assigned.length === 0 ? (
-                              <span className="text-slate-400 italic text-[11px]">No users</span>
+                              <span className="text-slate-400 italic text-[10px]">None</span>
                             ) : (
                               <div className="flex items-center -space-x-1.5">
                                 {assigned.slice(0, 3).map((u) => (
@@ -590,14 +590,14 @@ service cloud.firestore {
                                     src={u.avatar}
                                     alt={u.name}
                                     title={`${u.name} (${u.employeeId}) - ${u.branch}`}
-                                    className="w-6 h-6 rounded-full object-cover border-2 border-white shadow-2xs"
+                                    className="w-5 h-5 rounded-full object-cover border border-white shadow-2xs"
                                   />
                                 ))}
                                 {assigned.length > 3 && (
                                   <button
                                     type="button"
                                     onClick={() => setActiveUsersPopover(activeUsersPopover === r.role ? null : r.role)}
-                                    className="w-6 h-6 rounded-full bg-slate-200 border-2 border-white flex items-center justify-center text-[9px] font-bold text-slate-700 hover:bg-slate-300 transition"
+                                    className="w-5 h-5 rounded-full bg-slate-200 border border-white flex items-center justify-center text-[9px] font-bold text-slate-700 hover:bg-slate-300 transition"
                                     title="View all assigned users"
                                   >
                                     +{assigned.length - 3}
@@ -608,7 +608,7 @@ service cloud.firestore {
 
                             {/* First employee name text preview if 1 or 2 */}
                             {assigned.length > 0 && assigned.length <= 2 && (
-                              <span className="text-[11px] text-slate-600 font-medium hidden lg:inline max-w-[100px] truncate">
+                              <span className="text-[10px] text-slate-600 font-medium hidden xl:inline max-w-[68px] truncate">
                                 {assigned[0].name.split(' ')[0]}{assigned.length > 1 ? `, ${assigned[1].name.split(' ')[0]}` : ''}
                               </span>
                             )}
@@ -618,10 +618,10 @@ service cloud.firestore {
                               <button
                                 type="button"
                                 onClick={() => handleOpenRoleDrawer(r.role)}
-                                className="p-1 rounded-md text-slate-400 hover:text-brand-600 hover:bg-slate-100 transition"
+                                className="p-0.5 rounded text-slate-400 hover:text-brand-600 hover:bg-slate-100 transition"
                                 title={`Assign or modify users in ${r.role} tier`}
                               >
-                                <Edit2 className="w-3.5 h-3.5" />
+                                <Edit2 className="w-3 h-3" />
                               </button>
                             )}
 
@@ -676,12 +676,12 @@ service cloud.firestore {
 
                         {/* 9 PERMISSION CELLS */}
                         {['ve', 'me', 'att', 'al', 'pay', 'rec', 'aud', 'branchMonitor', 'scope'].map((field) => (
-                          <td key={field} className="py-2.5 px-1.5 text-center whitespace-nowrap">
+                          <td key={field} className="py-2 px-1 text-center whitespace-nowrap">
                             {permissions.isGlobalAdmin && !isGlobalAdminRow ? (
                               <select
                                 value={r[field] ?? (field === 'branchMonitor' ? 'None' : '')}
                                 onChange={(e) => handleMatrixCellChange(r.role, field, e.target.value)}
-                                className={`w-full max-w-[110px] mx-auto text-center rounded-lg border py-1 px-1.5 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-brand-500 cursor-pointer transition shadow-2xs ${getCellColorClasses(r[field])}`}
+                                className={`w-full ${field === 'scope' || field === 'pay' ? 'min-w-[94px]' : 'min-w-[74px]'} mx-auto text-center rounded-lg border py-1 px-1.5 text-[11px] font-semibold focus:outline-none focus:ring-1 focus:ring-brand-500 cursor-pointer transition shadow-2xs ${getCellColorClasses(r[field])}`}
                               >
                                 {PERMISSION_OPTIONS[field].map((opt) => (
                                   <option key={opt} value={opt}>
@@ -691,7 +691,7 @@ service cloud.firestore {
                               </select>
                             ) : (
                               <span
-                                className={`inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold border ${
+                                className={`inline-flex items-center justify-center gap-1 px-1.5 py-0.5 rounded-lg text-[10px] font-semibold border ${
                                   isGlobalAdminRow
                                     ? 'border-emerald-200 bg-emerald-50 text-emerald-800 font-bold'
                                     : getCellColorClasses(r[field])
