@@ -88,8 +88,8 @@ export function BranchMonitor() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  // If not Global Admin, block completely with Access Restricted screen
-  if (!isGlobalAdmin) {
+  // Matrix-driven access check: Global Admin or roles with All Hubs / Company-Wide audit oversight
+  if (!isGlobalAdmin && !permissions?.canView?.('branchMonitor')) {
     return (
       <AccessRestricted 
         moduleName="Branch Monitor & Financial Oversight" 
