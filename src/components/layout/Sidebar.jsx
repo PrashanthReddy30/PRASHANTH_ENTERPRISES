@@ -133,11 +133,13 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
     ? { text: 'GLOBAL ADMIN', color: 'bg-purple-500/20 text-purple-300' }
     : roleTier === 'Finance'
       ? { text: 'FINANCE + ESS', color: 'bg-amber-500/20 text-amber-300' }
-      : isHrRoute
-        ? (roleTier === 'Branch HR'
-            ? { text: 'BRANCH HR', color: 'bg-cyan-500/20 text-cyan-300' }
-            : { text: 'HR ADMIN', color: 'bg-emerald-500/20 text-emerald-300' })
-        : { text: 'EMPLOYEE', color: 'bg-emerald-500/20 text-emerald-300' };
+      : roleTier === 'Manager'
+        ? { text: 'MANAGER', color: 'bg-blue-500/20 text-blue-300' }
+        : roleTier === 'Branch HR'
+          ? { text: 'BRANCH HR', color: 'bg-cyan-500/20 text-cyan-300' }
+          : (roleTier === 'Central HR' || roleTier === 'HR Admin' || isHrRoute)
+            ? { text: 'HR ADMIN', color: 'bg-emerald-500/20 text-emerald-300' }
+            : { text: 'EMPLOYEE', color: 'bg-emerald-500/20 text-emerald-300' };
 
   // Desktop NavLink Renderer
   const renderDesktopNavItem = (item) => {
