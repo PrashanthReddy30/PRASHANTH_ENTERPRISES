@@ -173,7 +173,7 @@ export function HrGlobalEmployeeSearch({ isMobile = false }) {
     setSuggestions([]);
     setIsOpen(false);
     setSelectedIndex(-1);
-    inputRef.current?.focus();
+    inputRef.current?.focus({ preventScroll: true });
   };
 
   const branchRestrictionNotice = searchAccess === 'Basic'
@@ -181,9 +181,9 @@ export function HrGlobalEmployeeSearch({ isMobile = false }) {
     : (searchAccess === 'Branch' ? `Full 360° for ${currentUser?.branch || 'Assigned'} Hub` : null);
 
   return (
-    <div ref={containerRef} className="relative w-full">
+    <div ref={containerRef} className="relative w-full" style={{ touchAction: 'manipulation' }}>
       {/* Search Bar Input Container */}
-      <div className="relative flex items-center w-full">
+      <div className="relative flex items-center w-full" style={{ touchAction: 'manipulation' }}>
         <Search className="absolute left-3.5 h-4 w-4 text-slate-400 pointer-events-none" />
         
         <input
@@ -191,10 +191,16 @@ export function HrGlobalEmployeeSearch({ isMobile = false }) {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onTouchStart={lockViewportZoomTemporarily}
+          onPointerDown={lockViewportZoomTemporarily}
           onFocus={() => {
             if (query.trim().length > 0) setIsOpen(true);
+            if (viewportRestoreTimerRef.current) clearTimeout(viewportRestoreTimerRef.current);
+            viewportRestoreTimerRef.current = setTimeout(restoreViewportZoom, 300);
           }}
+          onBlur={restoreViewportZoom}
           onKeyDown={handleKeyDown}
+          style={{ touchAction: 'manipulation' }}
           placeholder="Search employee by Name, Mobile Number, Employee ID or Gmail..."
           aria-label="Search employee by Name, Mobile Number, Employee ID or Gmail"
           className="w-full rounded-xl border border-slate-200 bg-slate-50/90 py-2 pl-10 pr-10 text-base md:text-sm font-medium text-slate-800 placeholder-slate-400 outline-none transition focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-500/20 shadow-2xs"
