@@ -63,26 +63,6 @@ export function Header({ toggleMobileSidebar }) {
     }
   };
 
-  const handlePortalSwitch = (portal) => {
-    if (portal === 'GLOBAL_ADMIN') {
-      if (switchPersona) {
-        switchPersona('Global Admin', { portal: 'GLOBAL_ADMIN', route: '/admin/dashboard' });
-      } else {
-        setCurrentPortal('GLOBAL_ADMIN');
-      }
-      navigate('/admin/dashboard');
-      return;
-    }
-    const success = setCurrentPortal(portal);
-    if (success) {
-      if (portal === 'EMPLOYEE') {
-        navigate('/home');
-      } else if (portal === 'HR') {
-        navigate('/hr/dashboard');
-      }
-    }
-  };
-
   return (
     <>
     <header className="sticky top-0 z-30 w-full border-b border-slate-200 bg-white/95 backdrop-blur transition-all">
@@ -118,95 +98,14 @@ export function Header({ toggleMobileSidebar }) {
         </div>
 
         {/* HR TOP HEADER – SMART EMPLOYEE SEARCH (Prominent in HR Portal Header) */}
-        {isHrPortal ? (
+        {isHrPortal && (
           <div className="hidden md:flex flex-1 max-w-md lg:max-w-xl mx-3 lg:mx-6">
             <HrGlobalEmployeeSearch />
-          </div>
-        ) : (
-          /* Middle: 3-PORTAL TOP NAVIGATION (EMPLOYEE | HR | GLOBAL ADMIN) (Employee Portal) */
-          <div className="hidden lg:flex items-center rounded-2xl bg-slate-100/90 p-1 border border-slate-200 shadow-2xs">
-            <button
-              onClick={() => handlePortalSwitch('EMPLOYEE')}
-              className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
-                currentPortal === 'EMPLOYEE'
-                  ? 'bg-white text-brand-700 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Layers className="h-3.5 w-3.5" />
-              <span>EMPLOYEE</span>
-            </button>
-
-            <button
-              onClick={() => handlePortalSwitch('HR')}
-              className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
-                currentPortal === 'HR'
-                  ? 'bg-white text-brand-700 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <UserCheck className="h-3.5 w-3.5" />
-              <span>HR ADMIN</span>
-            </button>
-
-            <button
-              onClick={() => handlePortalSwitch('GLOBAL_ADMIN')}
-              className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
-                currentPortal === 'GLOBAL_ADMIN'
-                  ? 'bg-white text-purple-700 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <ShieldCheck className="h-3.5 w-3.5" />
-              <span>GLOBAL ADMIN</span>
-            </button>
           </div>
         )}
 
         {/* Right Actions */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          {/* Quick Portal Switcher in HR Portal (Desktop) */}
-          {isHrPortal && (
-            <div className="hidden xl:flex items-center rounded-xl bg-slate-100 p-0.5 border border-slate-200">
-              <button
-                onClick={() => handlePortalSwitch('EMPLOYEE')}
-                className={`px-2.5 py-1 text-[11px] font-semibold transition rounded-lg ${
-                  currentPortal === 'EMPLOYEE' ? 'bg-white text-brand-700 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Employee
-              </button>
-              <button
-                onClick={() => handlePortalSwitch('HR')}
-                className={`px-2.5 py-1 text-[11px] font-semibold transition rounded-lg ${
-                  currentPortal === 'HR' ? 'bg-white text-brand-700 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                HR Admin
-              </button>
-              <button
-                onClick={() => handlePortalSwitch('GLOBAL_ADMIN')}
-                className={`px-2.5 py-1 text-[11px] font-semibold transition rounded-lg ${
-                  currentPortal === 'GLOBAL_ADMIN' ? 'bg-white text-purple-700 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Admin
-              </button>
-            </div>
-          )}
-
-          {/* Mobile Portal Selector */}
-          <div className="lg:hidden">
-            <select
-              value={currentPortal}
-              onChange={(e) => handlePortalSwitch(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-slate-50 py-1 px-2 text-[11px] font-bold text-slate-800"
-            >
-              <option value="EMPLOYEE">Employee</option>
-              <option value="HR">HR Admin</option>
-              <option value="GLOBAL_ADMIN">Global Admin</option>
-            </select>
-          </div>
 
         {/* Quick Punch Button */}
         <button
