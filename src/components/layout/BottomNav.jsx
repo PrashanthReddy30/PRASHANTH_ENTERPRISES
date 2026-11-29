@@ -12,13 +12,18 @@ import {
   Megaphone,
   LifeBuoy,
   ChevronRight,
-  ShieldCheck
+  ShieldCheck,
+  DollarSign
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 export function BottomNav() {
-  const { permissions } = useAuth();
+  const { currentUser, permissions } = useAuth();
   const [showMoreDrawer, setShowMoreDrawer] = useState(false);
+
+  const roleTier = currentUser?.id === 'PE000'
+    ? 'Global Admin'
+    : (currentUser?.roleTier || currentUser?.systemRole || 'Employee');
 
   const rawMainMobileTabs = [
     { name: 'Home', path: '/home', icon: Home, visible: true },
