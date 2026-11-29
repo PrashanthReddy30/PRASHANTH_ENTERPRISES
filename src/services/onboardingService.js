@@ -501,6 +501,13 @@ export function populateDocumentText(templateText, caseData) {
     '{{BASIC_SALARY}}': Number(salary.basicSalary || 60000).toLocaleString('en-IN'),
     '{{HRA}}': Number(salary.hra || 30000).toLocaleString('en-IN'),
     '{{SPECIAL_ALLOWANCE}}': Number(salary.specialAllowance || 45000).toLocaleString('en-IN'),
+    '{{NET_SALARY}}': Number(salary.netSalary || 135000).toLocaleString('en-IN'),
+    '{{PF_DEDUCTION}}': Number(salary.employeePf || 1800).toLocaleString('en-IN'),
+    '{{PT_DEDUCTION}}': Number(salary.professionalTax || 200).toLocaleString('en-IN'),
+    '{{ESI_DEDUCTION}}': Number(salary.esiEmployee || 0).toLocaleString('en-IN'),
+    '{{DOC_REF_NO}}': caseData.appointmentLetter?.referenceNumber || generateAppointmentLetterRef(caseData),
+    '{{WORKING_HOURS}}': employment.workingHours || '09:00 AM to 06:00 PM (Mon–Fri)',
+    '{{LEAVE_POLICY}}': employment.leavePolicy || '12 CL / 10 SL / 18 PL per annum',
     '{{CURRENT_DATE}}': new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' }),
     '{{ACCEPTANCE_DATE}}': caseData.signatures?.signedAt ? new Date(caseData.signatures.signedAt).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN'),
     '{{DOB}}': personal.dob || '1996-05-15',
@@ -631,4 +638,112 @@ export function generateOnboardingEmailHtml(caseData, onboardingUrl) {
 </body>
 </html>
   `.trim();
+}
+
+/**
+ * Opens a clean, print-ready A4 Prashanth Enterprises company letterhead PDF export window.
+ */
+export function downloadLetterAsPdfPrintView(title, bodyText, caseData = {}) {
+  if (typeof window === 'undefined') return;
+  const refNo = caseData?.appointmentLetter?.referenceNumber || generateAppointmentLetterRef(caseData);
+  const empName = caseData?.personal?.fullName || caseData?.candidateInfo?.name || 'Employee';
+  const safeBody = String(bodyText || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>${title} - ${empName}</title>
+  <style>
+    @page { size: A4; margin: 18mm; }
+    body { font-family: 'Georgia', 'Times New Roman', serif; color: #0f172a; margin: 0; padding: 24px; line-height: 1.55; }
+    .letterhead { border-bottom: 3px solid #1e3a8a; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; }
+    .brand { font-family: 'Segoe UI', Arial, sans-serif; }
+    .brand h1 { margin: 0; font-size: 20px; color: #1e3a8a; letter-spacing: 0.5px; }
+    .brand p { margin: 2px 0 0; font-size: 10px; color: #475569; }
+    .meta { text-align: right; font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; color: #475569; }
+    .content { white-space: pre-wrap; font-size: 12px; }
+    .footer { margin-top: 28px; border-top: 1px solid #cbd5e1; padding-top: 8px; font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; color: #64748b; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="letterhead">
+    <div class="brand">
+      <h1>PRASHANTH ENTERPRISES PRIVATE LIMITED</h1>
+      <p>Plot 42, Hitec City, Cyberabad, Hyderabad 500081 | CIN: U72200TG2021PTC148291</p>
+    </div>
+    <div class="meta">
+      <div><strong>Ref:</strong> ${refNo}</div>
+      <div><strong>Date:</strong> ${new Date().toLocaleDateString('en-IN')}</div>
+    </div>
+  </div>
+  <div class="content">${safeBody}</div>
+  <div class="footer">
+    System-Generated Official HR Document • Prashanth Enterprises Enterprise HRMS • Strictly Private & Confidential
+  </div>
+  <script>window.onload = function() { setTimeout(function() { window.print(); }, 250); };</script>
+</body>
+</html>`;
+
+  const win = window.open('', '_blank', 'width=900,height=700');
+  if (win) {
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+  }
+}
+
+/**
+ * Dispatches onboarding email ONLY through a configured authorized backend/email provider endpoint.
+ * Never embeds SMTP passwords in frontend code and never claims delivery unless provider confirms OK.
+ */
+export async function sendAuthorizedOnboardingEmail({ to, subject, html, attachmentName, attachmentContent }) {
+  const endpoint = import.meta.env?.VITE_EMAIL_API_URL;
+  if (!endpoint) {
+    return {
+      ok: false,
+      provider: 'Unconfigured',
+      error: 'Authorized email provider endpoint (VITE_EMAIL_API_URL) is not configured. Recorded attempt without claiming delivery.',
+      attemptedAt: new Date().toISOString()
+    };
+  }
+
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        to,
+        subject,
+        html,
+        attachments: attachmentName ? [{ filename: attachmentName, content: attachmentContent }] : []
+      })
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => res.statusText);
+      return {
+        ok: false,
+        provider: 'API',
+        error: `Email provider rejected request (${res.status}): ${errText}`,
+        attemptedAt: new Date().toISOString()
+      };
+    }
+    const data = await res.json().catch(() => ({}));
+    return {
+      ok: true,
+      provider: data.provider || 'Authorized Email API',
+      messageId: data.messageId || `MSG-${Date.now()}`,
+      sentAt: new Date().toISOString()
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      provider: 'API',
+      error: err.message || 'Network error contacting authorized email provider.',
+      attemptedAt: new Date().toISOString()
+    };
+  }
 }
