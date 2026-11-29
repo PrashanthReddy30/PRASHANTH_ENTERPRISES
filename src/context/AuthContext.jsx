@@ -242,6 +242,8 @@ export function AuthProvider({ children }) {
   const recVal = isGlobalAdmin ? 'Full' : (overrides.rec !== undefined ? overrides.rec : roleRow.rec);
   const audVal = isGlobalAdmin ? 'Full' : (overrides.aud !== undefined ? overrides.aud : roleRow.aud);
   const branchMonitorVal = isGlobalAdmin ? 'Full' : (overrides.branchMonitor !== undefined ? overrides.branchMonitor : (roleRow.branchMonitor || 'None'));
+  const defaultSearchAccess = role === 'Central HR' ? 'Full' : (role === 'Manager' || role === 'Branch HR' ? 'Branch' : 'Basic');
+  const searchAccessVal = isGlobalAdmin ? 'Full' : (overrides.searchAccess !== undefined ? overrides.searchAccess : (roleRow.searchAccess || defaultSearchAccess));
   const scopeVal = isGlobalAdmin ? 'Company-Wide' : (currentUser.branchScope || (overrides.scope !== undefined ? overrides.scope : roleRow.scope) || 'Assigned Hub');
 
   const isNone = (val) => !val || val === 'None' || val === '❌' || val === 'none';
