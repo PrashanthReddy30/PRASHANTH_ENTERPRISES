@@ -68,17 +68,30 @@ const BRANCH_CONFIGS = [
 ];
 
 export function BranchMonitor() {
-  const { storeData, currentUser, permissions } = useAuth();
+  const { storeData, rawStoreData, currentUser, permissions } = useAuth();
 
-  // Strict Zero-Trust Verification: ONLY Global Admin can access or view this module
   const roleTier = currentUser?.id === 'PE000' 
     ? 'Global Admin' 
     : (currentUser?.roleTier || currentUser?.systemRole || 'Employee');
   const isGlobalAdmin = roleTier === 'Global Admin' || permissions?.isGlobalAdmin;
+  const branchMonitorPerm = isGlobalAdmin
+    ? 'Full'
+    : (permissions?.getPermission?.(currentUser, 'branchMonitor') || permissions?.roleRow?.branchMonitor || 'None');
+  const isBranchOnlyMonitor = branchMonitorPerm === 'Branch';
+  const userBranchId = currentUser?.branchId
+    || BRANCH_CONFIGS.find(b => b.name.toLowerCase() === (currentUser?.branch || '').toLowerCase())?.id
+    || 'HYD';
+  const visibleBranchConfigs = useMemo(() => {
+    return isBranchOnlyMonitor
+      ? BRANCH_CONFIGS.filter(b => b.id === userBranchId)
+      : BRANCH_CONFIGS;
+  }, [isBranchOnlyMonitor, userBranchId]);
+  const monitorData = branchMonitorPerm === 'Full' ? (rawStoreData || storeData) : storeData;
 
   // Filter States
   const [selectedMonth, setSelectedMonth] = useState('November 2026');
   const [selectedBranch, setSelectedBranch] = useState('ALL');
+  const effectiveSelectedBranch = isBranchOnlyMonitor ? userBranchId : selectedBranch;
   const [activeLedgerMode, setActiveLedgerMode] = useState('selectedMonth'); // 'selectedMonth' | 'allHistory'
   const [selectedAbsentBranch, setSelectedAbsentBranch] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
@@ -88,8 +101,8 @@ export function BranchMonitor() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  // Matrix-driven access check: Global Admin or roles with All Hubs / Company-Wide audit oversight
-  if (!isGlobalAdmin && !permissions?.canView?.('branchMonitor')) {
+  // Matrix-driven access check: None = blocked, Branch = assigned hub, Full = all 3 hubs
+  if (branchMonitorPerm === 'None' || !branchMonitorPerm) {
     return (
       <AccessRestricted 
         moduleName="Branch Monitor & Financial Oversight" 
