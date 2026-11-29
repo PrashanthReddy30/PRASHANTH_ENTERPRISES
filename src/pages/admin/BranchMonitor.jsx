@@ -117,25 +117,25 @@ export function BranchMonitor() {
   // Date Resolution for Live Office Attendance
   const todayStr = new Date().toISOString().split('T')[0];
   const availableDates = useMemo(() => {
-    return [...new Set((storeData.attendance || []).map(a => a.date))].sort().reverse();
-  }, [storeData.attendance]);
-  const effectiveDate = (storeData.attendance || []).some(a => a.date === todayStr) 
+    return [...new Set((monitorData.attendance || []).map(a => a.date))].sort().reverse();
+  }, [monitorData.attendance]);
+  const effectiveDate = (monitorData.attendance || []).some(a => a.date === todayStr) 
     ? todayStr 
     : (availableDates[0] || todayStr);
 
   // Available Months for Dropdown
   const availableMonths = useMemo(() => {
-    const months = (storeData.payrollRuns || []).map(r => r.period);
+    const months = (monitorData.payrollRuns || []).map(r => r.period);
     if (!months.includes('November 2026')) months.unshift('November 2026');
     if (!months.includes('October 2026')) months.push('October 2026');
     return [...new Set(months)];
-  }, [storeData.payrollRuns]);
+  }, [monitorData.payrollRuns]);
 
   // Active Payroll Run for the selected month
   const activePayrollRun = useMemo(() => {
-    const found = (storeData.payrollRuns || []).find(r => r.period === selectedMonth);
+    const found = (monitorData.payrollRuns || []).find(r => r.period === selectedMonth);
     if (found) return found;
-    return (storeData.payrollRuns || [])[0] || {
+    return (monitorData.payrollRuns || [])[0] || {
       period: selectedMonth,
       totalGross: 1485000,
       totalDeductions: 189200,
@@ -144,15 +144,15 @@ export function BranchMonitor() {
       paymentDate: '30 Nov 2026',
       status: 'Processing'
     };
-  }, [storeData.payrollRuns, selectedMonth]);
+  }, [monitorData.payrollRuns, selectedMonth]);
 
   // Branch-wise Live Office Attendance Computations
   const branchAttendanceData = useMemo(() => {
-    const allEmployees = storeData.employees || [];
-    const allAttendance = storeData.attendance || [];
-    const allLeaves = storeData.leaveRequests || [];
+    const allEmployees = monitorData.employees || [];
+    const allAttendance = monitorData.attendance || [];
+    const allLeaves = monitorData.leaveRequests || [];
 
-    return BRANCH_CONFIGS.map(branch => {
+    return visibleBranchConfigs.map(branch => {
       const employees = allEmployees.filter(e => e.branchId === branch.id && e.status === 'Active');
       const attendance = allAttendance.filter(a => a.branchId === branch.id && a.date === effectiveDate);
 
