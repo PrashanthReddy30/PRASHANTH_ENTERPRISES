@@ -100,8 +100,8 @@ export function Header({ toggleMobileSidebar }) {
           </div>
         </div>
 
-        {/* HR TOP HEADER – SMART EMPLOYEE SEARCH (Prominent in HR Portal Header) */}
-        {isHrPortal && (
+        {/* TOP HEADER – UNIFIED GLOBAL EMPLOYEE SEARCH (Matrix-Driven for All 6 Roles) */}
+        {showGlobalSearch && (
           <div className="hidden md:flex flex-1 max-w-md lg:max-w-xl mx-3 lg:mx-6">
             <HrGlobalEmployeeSearch />
           </div>
@@ -194,8 +194,8 @@ export function Header({ toggleMobileSidebar }) {
       </div>
     </div>
 
-    {/* HR Global Employee Search: Mobile Header Bar */}
-    {isHrPortal && (
+    {/* Global Employee Search: Mobile Header Bar */}
+    {showGlobalSearch && (
       <div className="md:hidden px-3 pb-2.5 pt-1 border-t border-slate-100 bg-white/95">
         <HrGlobalEmployeeSearch isMobile={true} />
       </div>
