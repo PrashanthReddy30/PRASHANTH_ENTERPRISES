@@ -54,27 +54,39 @@ export function EmployeeOnboardingPortal() {
     setTimeout(() => setToastMessage(null), 3800);
   };
 
-  // Load Case on Mount
+  // Load Case on Mount (Firestore + localStorage token lookup)
   useEffect(() => {
-    try {
-      const c = hrmStore.getOnboardingCaseByToken(token);
-      if (c) {
-        setOnboardingCase(JSON.parse(JSON.stringify(c)));
-        setPersonalData(c.personal || {});
-        setAddressData(c.address || {});
-        setBankData(c.bank || {});
-        setEmergencyData(c.emergencyContact || {});
-        setStatutoryData(c.statutoryForms || {});
-        setTypedSignature(c.personal?.fullName || '');
-        if (c.status === 'Documents Submitted' || c.status === 'Verification Completed' || c.status === 'Onboarding Completed') {
-          setIsSubmittedSuccess(true);
+    let isMounted = true;
+    const loadCase = async () => {
+      setLoading(true);
+      try {
+        const c = await hrmStore.fetchOnboardingCaseByToken(token);
+        if (!isMounted) return;
+        if (c) {
+          setOnboardingCase(JSON.parse(JSON.stringify(c)));
+          setPersonalData(c.personal || {});
+          setAddressData(c.address || {});
+          setBankData(c.bank || {});
+          setEmergencyData(c.emergencyContact || {});
+          setStatutoryData(c.statutoryForms || {});
+          setTypedSignature(c.personal?.fullName || c.candidateName || '');
+          if (c.status === 'Documents Submitted' || c.status === 'Verification Completed' || c.status === 'Onboarding Completed') {
+            setIsSubmittedSuccess(true);
+          }
+        } else {
+          setOnboardingCase(null);
         }
+      } catch (err) {
+        console.error('Failed to load onboarding case:', err);
+        if (isMounted) setOnboardingCase(null);
+      } finally {
+        if (isMounted) setLoading(false);
       }
-    } catch (err) {
-      console.error('Failed to load onboarding case:', err);
-    } finally {
-      setLoading(false);
-    }
+    };
+    loadCase();
+    return () => {
+      isMounted = false;
+    };
   }, [token]);
 
   // Drawing signature canvas logic
