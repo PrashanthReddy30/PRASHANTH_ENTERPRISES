@@ -801,7 +801,7 @@ export function BranchMonitor() {
                   <span className="rounded-md bg-brand-600 text-white px-2 py-0.5 text-[10px] font-bold uppercase">
                     TOTAL
                   </span>
-                  <span>Company Total ({selectedBranch === 'ALL' ? 'All 3 Branches' : `${selectedBranch} Only`})</span>
+                  <span>Company Total ({effectiveSelectedBranch === 'ALL' ? 'All 3 Branches' : `${effectiveSelectedBranch} Only`})</span>
                 </td>
                 <td className="py-4 px-4 text-slate-600 font-semibold">
                   {activeLedgerMode === 'selectedMonth' ? selectedMonth : 'Consolidated Runs'}
