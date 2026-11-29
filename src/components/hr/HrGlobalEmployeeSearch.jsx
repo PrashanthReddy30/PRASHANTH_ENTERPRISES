@@ -13,7 +13,7 @@ import {
   Mail
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { searchEmployees } from '../../services/employeeSearchService';
+import { searchEmployees, canOpenFullProfileFromSearch } from '../../services/employeeSearchService';
 import { EmployeeBasicInfoCard } from './EmployeeBasicInfoCard';
 
 /**
