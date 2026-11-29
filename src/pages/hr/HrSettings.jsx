@@ -48,16 +48,17 @@ const PERMISSION_OPTIONS = {
   rec: ['None', 'View Jobs', 'Interviews', 'Branch', 'Full'],
   aud: ['None', 'Financial', 'Branch', 'Full'],
   branchMonitor: ['None', 'Branch', 'Full'],
+  searchAccess: ['None', 'Basic', 'Branch', 'Full'],
   scope: ['Self', 'Department', 'Assigned Hub', 'All Hubs', 'Company-Wide']
 };
 
 const DEFAULT_ROLE_MATRIX = [
-  { role: 'Employee', ve: 'Self', me: 'None', att: 'Self', al: 'None', pay: 'Self Slips', rec: 'View Jobs', aud: 'None', branchMonitor: 'None', scope: 'Self' },
-  { role: 'Manager', ve: 'Team', me: 'None', att: 'Team', al: 'Direct Reports', pay: 'None', rec: 'Interviews', aud: 'None', branchMonitor: 'None', scope: 'Department' },
-  { role: 'Branch HR', ve: 'Branch', me: 'Branch', att: 'Branch', al: 'Branch', pay: 'None', rec: 'Branch', aud: 'Branch', branchMonitor: 'None', scope: 'Assigned Hub' },
-  { role: 'Central HR', ve: 'Full', me: 'Full', att: 'Full', al: 'Full', pay: 'Verify', rec: 'Full', aud: 'Full', branchMonitor: 'None', scope: 'All Hubs' },
-  { role: 'Finance', ve: 'Read', me: 'None', att: 'Read', al: 'None', pay: 'Full Process', rec: 'None', aud: 'Financial', branchMonitor: 'None', scope: 'All Hubs' },
-  { role: 'Global Admin', ve: 'Full', me: 'Full', att: 'Full', al: 'Full', pay: 'Full Audit', rec: 'Full', aud: 'Full', branchMonitor: 'Full', scope: 'Company-Wide' }
+  { role: 'Employee', ve: 'Self', me: 'None', att: 'Self', al: 'None', pay: 'Self Slips', rec: 'View Jobs', aud: 'None', branchMonitor: 'None', searchAccess: 'Basic', scope: 'Self' },
+  { role: 'Manager', ve: 'Team', me: 'None', att: 'Team', al: 'Direct Reports', pay: 'None', rec: 'Interviews', aud: 'None', branchMonitor: 'None', searchAccess: 'Branch', scope: 'Department' },
+  { role: 'Branch HR', ve: 'Branch', me: 'Branch', att: 'Branch', al: 'Branch', pay: 'None', rec: 'Branch', aud: 'Branch', branchMonitor: 'None', searchAccess: 'Branch', scope: 'Assigned Hub' },
+  { role: 'Central HR', ve: 'Full', me: 'Full', att: 'Full', al: 'Full', pay: 'Verify', rec: 'Full', aud: 'Full', branchMonitor: 'None', searchAccess: 'Full', scope: 'All Hubs' },
+  { role: 'Finance', ve: 'Read', me: 'None', att: 'Read', al: 'None', pay: 'Full Process', rec: 'None', aud: 'Financial', branchMonitor: 'None', searchAccess: 'Basic', scope: 'All Hubs' },
+  { role: 'Global Admin', ve: 'Full', me: 'Full', att: 'Full', al: 'Full', pay: 'Full Audit', rec: 'Full', aud: 'Full', branchMonitor: 'Full', searchAccess: 'Full', scope: 'Company-Wide' }
 ];
 
 export function HrSettings() {
@@ -553,6 +554,7 @@ service cloud.firestore {
                     <th className="py-2.5 px-1 text-center">Recruit-<br />ment</th>
                     <th className="py-2.5 px-1 text-center">Audit<br />Logs</th>
                     <th className="py-2.5 px-1 text-center">Branch<br />Monitor</th>
+                    <th className="py-2.5 px-1 text-center">Search<br />Access</th>
                     <th className="py-2.5 px-1 text-center">Branch<br />Scope</th>
                   </tr>
                 </thead>
