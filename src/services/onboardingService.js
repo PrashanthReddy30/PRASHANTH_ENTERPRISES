@@ -1,5 +1,71 @@
 // Prashanth Enterprises HRMS - New Employee Onboarding Service
-// Handles salary breakups, document generation, statutory forms (PF/ESIC/BGV), and email workflows.
+// Handles salary breakups, document generation, statutory forms (PF/ESIC/BGV), PDF letterhead export, and authorized email workflows.
+
+export const ONBOARDING_STATUSES = [
+  'Draft',
+  'In Progress',
+  'Documents Pending',
+  'Under HR Verification',
+  'Pending Approval',
+  'Approved',
+  'Letter Generated',
+  'Letter Sent',
+  'Acceptance Pending',
+  'Accepted',
+  'Declined',
+  'Joining Confirmed',
+  'Completed',
+  'On Hold',
+  'Cancelled'
+];
+
+export function getOnboardingStatusStyle(status) {
+  switch (status) {
+    case 'Joining Confirmed':
+    case 'Completed':
+    case 'Accepted':
+    case 'Approved':
+      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    case 'Letter Generated':
+    case 'Letter Sent':
+    case 'In Progress':
+      return 'bg-brand-50 text-brand-700 border-brand-200';
+    case 'Under HR Verification':
+    case 'Pending Approval':
+    case 'Acceptance Pending':
+    case 'Documents Pending':
+    case 'Pending':
+    case 'Invitation Sent':
+    case 'Documents Submitted':
+      return 'bg-amber-50 text-amber-800 border-amber-200';
+    case 'Declined':
+    case 'Cancelled':
+      return 'bg-rose-50 text-rose-700 border-rose-200';
+    case 'On Hold':
+    case 'Draft':
+    default:
+      return 'bg-slate-100 text-slate-700 border-slate-200';
+  }
+}
+
+export const DOCUMENT_CATEGORIES = [
+  { key: 'aadhaar', label: 'Identity Proof (Aadhaar / Passport)', mandatory: true },
+  { key: 'addressProof', label: 'Address Proof', mandatory: true },
+  { key: 'pan', label: 'PAN Card', mandatory: true },
+  { key: 'bankProof', label: 'Bank Account Proof (Cancelled Cheque / Passbook)', mandatory: true },
+  { key: 'photo', label: 'Passport-size Photograph', mandatory: true },
+  { key: 'education', label: 'Education Certificates', mandatory: true },
+  { key: 'previousEmployment', label: 'Previous Employment Documents', mandatory: false },
+  { key: 'experienceCert', label: 'Experience Certificates', mandatory: false },
+  { key: 'relievingLetter', label: 'Relieving Letter', mandatory: false },
+  { key: 'other', label: 'Other Documents', mandatory: false }
+];
+
+export function generateAppointmentLetterRef(caseData) {
+  const yr = new Date().getFullYear();
+  const empId = (caseData?.employment?.employeeId || caseData?.id || '001').replace(/[^A-Z0-9-]/gi, '');
+  return `PE/HR/APPT/${yr}/${empId}`;
+}
 
 /**
  * Calculates complete Indian corporate CTC breakup with statutory deductions.
