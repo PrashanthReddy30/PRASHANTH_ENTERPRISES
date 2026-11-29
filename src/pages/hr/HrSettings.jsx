@@ -47,16 +47,17 @@ const PERMISSION_OPTIONS = {
   pay: ['None', 'Self Slips', 'Verify', 'Full Process', 'Full Audit'],
   rec: ['None', 'View Jobs', 'Interviews', 'Branch', 'Full'],
   aud: ['None', 'Financial', 'Branch', 'Full'],
+  branchMonitor: ['None', 'Branch', 'Full'],
   scope: ['Self', 'Department', 'Assigned Hub', 'All Hubs', 'Company-Wide']
 };
 
 const DEFAULT_ROLE_MATRIX = [
-  { role: 'Employee', ve: 'Self', me: 'None', att: 'Self', al: 'None', pay: 'Self Slips', rec: 'View Jobs', aud: 'None', scope: 'Self' },
-  { role: 'Manager', ve: 'Team', me: 'None', att: 'Team', al: 'Direct Reports', pay: 'None', rec: 'Interviews', aud: 'None', scope: 'Department' },
-  { role: 'Branch HR', ve: 'Branch', me: 'Branch', att: 'Branch', al: 'Branch', pay: 'None', rec: 'Branch', aud: 'Branch', scope: 'Assigned Hub' },
-  { role: 'Central HR', ve: 'Full', me: 'Full', att: 'Full', al: 'Full', pay: 'Verify', rec: 'Full', aud: 'Full', scope: 'All Hubs' },
-  { role: 'Finance', ve: 'Read', me: 'None', att: 'Read', al: 'None', pay: 'Full Process', rec: 'None', aud: 'Financial', scope: 'All Hubs' },
-  { role: 'Global Admin', ve: 'Full', me: 'Full', att: 'Full', al: 'Full', pay: 'Full Audit', rec: 'Full', aud: 'Full', scope: 'Company-Wide' }
+  { role: 'Employee', ve: 'Self', me: 'None', att: 'Self', al: 'None', pay: 'Self Slips', rec: 'View Jobs', aud: 'None', branchMonitor: 'None', scope: 'Self' },
+  { role: 'Manager', ve: 'Team', me: 'None', att: 'Team', al: 'Direct Reports', pay: 'None', rec: 'Interviews', aud: 'None', branchMonitor: 'None', scope: 'Department' },
+  { role: 'Branch HR', ve: 'Branch', me: 'Branch', att: 'Branch', al: 'Branch', pay: 'None', rec: 'Branch', aud: 'Branch', branchMonitor: 'None', scope: 'Assigned Hub' },
+  { role: 'Central HR', ve: 'Full', me: 'Full', att: 'Full', al: 'Full', pay: 'Verify', rec: 'Full', aud: 'Full', branchMonitor: 'None', scope: 'All Hubs' },
+  { role: 'Finance', ve: 'Read', me: 'None', att: 'Read', al: 'None', pay: 'Full Process', rec: 'None', aud: 'Financial', branchMonitor: 'None', scope: 'All Hubs' },
+  { role: 'Global Admin', ve: 'Full', me: 'Full', att: 'Full', al: 'Full', pay: 'Full Audit', rec: 'Full', aud: 'Full', branchMonitor: 'Full', scope: 'Company-Wide' }
 ];
 
 export function HrSettings() {
@@ -551,6 +552,7 @@ service cloud.firestore {
                     <th className="py-3 px-2 text-center">Payroll Access</th>
                     <th className="py-3 px-2 text-center">Recruitment</th>
                     <th className="py-3 px-2 text-center">Audit Logs</th>
+                    <th className="py-3 px-2 text-center">Branch Monitor</th>
                     <th className="py-3 px-2 text-center">Branch Scope</th>
                   </tr>
                 </thead>
@@ -672,12 +674,12 @@ service cloud.firestore {
                           </div>
                         </td>
 
-                        {/* 8 PERMISSION CELLS */}
-                        {['ve', 'me', 'att', 'al', 'pay', 'rec', 'aud', 'scope'].map((field) => (
+                        {/* 9 PERMISSION CELLS */}
+                        {['ve', 'me', 'att', 'al', 'pay', 'rec', 'aud', 'branchMonitor', 'scope'].map((field) => (
                           <td key={field} className="py-2.5 px-1.5 text-center whitespace-nowrap">
                             {permissions.isGlobalAdmin && !isGlobalAdminRow ? (
                               <select
-                                value={r[field]}
+                                value={r[field] ?? (field === 'branchMonitor' ? 'None' : '')}
                                 onChange={(e) => handleMatrixCellChange(r.role, field, e.target.value)}
                                 className={`w-full max-w-[110px] mx-auto text-center rounded-lg border py-1 px-1.5 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-brand-500 cursor-pointer transition shadow-2xs ${getCellColorClasses(r[field])}`}
                               >
