@@ -1728,6 +1728,18 @@ export class HrmDataEngine {
               return run;
             });
           }
+          if (!parsed.statutoryConfig) {
+            parsed.statutoryConfig = JSON.parse(JSON.stringify(initialEnterpriseData.statutoryConfig));
+          }
+          if (!parsed.financePayrollReviews) {
+            parsed.financePayrollReviews = JSON.parse(JSON.stringify(initialEnterpriseData.financePayrollReviews));
+          }
+          if (!parsed.journalEntries) {
+            parsed.journalEntries = JSON.parse(JSON.stringify(initialEnterpriseData.journalEntries));
+          }
+          if (!parsed.reimbursementClaims) {
+            parsed.reimbursementClaims = JSON.parse(JSON.stringify(initialEnterpriseData.reimbursementClaims));
+          }
           return parsed;
         }
       }
