@@ -47,15 +47,16 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
   let navItems = [];
   let sectionTitle = '';
 
-  if (isGlobalAdminRoute) {
+  if (roleTier === 'Global Admin' || isGlobalAdminRoute) {
     // -----------------------------------------------------------------------
-    // A. GLOBAL ADMIN PORTAL (/admin/*): Clean executive list ONLY for Global Admin
+    // A. GLOBAL ADMIN PORTAL: Persistent across /admin/*, /hr/*, and all modules
     // -----------------------------------------------------------------------
     sectionTitle = 'Global Admin Governance';
     if (roleTier === 'Global Admin') {
       navItems = [
         { name: 'Global Admin Dashboard', path: '/admin/dashboard', icon: LayoutDashboard, description: 'Executive HUD' },
         { name: 'Branch Monitor', path: '/admin/branch-monitor', icon: Activity, description: 'Live Office & Financial Oversight' },
+        { name: 'HR Dashboard', path: '/hr/dashboard', icon: Briefcase, description: 'HR Operations Overview' },
         { name: 'Employees', path: '/hr/employees', icon: Users, description: 'All Branches' },
         { name: 'Attendance', path: '/hr/attendance', icon: Clock, description: 'Multi-Hub Biometric' },
         { name: 'Leaves', path: '/hr/leaves', icon: Calendar, badge: pendingLeaves, badgeColor: 'bg-amber-500 text-white', description: 'Approvals & Ledger' },
