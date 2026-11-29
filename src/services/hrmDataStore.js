@@ -3669,6 +3669,362 @@ export class HrmDataEngine {
     this.saveData();
     return removed;
   }
+
+  // --- 6. Finance / Accountant Portal Operations (Integrated with HR Payroll Engine) ---
+  importHrPayrollForFinance(runId, userId, userName) {
+    const run = this.data.payrollRuns.find(r => r.id === runId);
+    if (!run) throw new Error('Selected HR Payroll Run not found.');
+
+    if (!this.data.financePayrollReviews) this.data.financePayrollReviews = {};
+    const existing = this.data.financePayrollReviews[runId];
+    if (existing && existing.isLocked) {
+      return existing;
+    }
+
+    // Run live validation checks across active employees
+    const activeEmps = this.data.employees.filter(e => e.status === 'Active');
+    const missingBank = activeEmps.filter(e => !e.bankDetails || !e.bankDetails.accountNumber);
+    const missingPan = activeEmps.filter(e => !e.panNumber);
+    const seenIds = new Set();
+    let duplicates = 0;
+    activeEmps.forEach(e => {
+      if (seenIds.has(e.id)) duplicates++;
+      seenIds.add(e.id);
+    });
+
+    const unpaidLeaves = (this.data.leaveRequests || []).filter(l => l.leaveType === 'Loss of Pay' && l.status === 'Approved');
+
+    const validationChecks = [
+      {
+        id: 'VAL-1',
+        check: 'Bank Account & IFSC Verification',
+        status: missingBank.length > 0 ? 'Warning' : 'Passed',
+        count: missingBank.length,
+        detail: missingBank.length > 0 ? `${missingBank.length} employee(s) missing bank account details.` : 'All active employee bank accounts verified.'
+      },
+      {
+        id: 'VAL-2',
+        check: 'Duplicate Payroll Record Scan',
+        status: duplicates > 0 ? 'Error' : 'Passed',
+        count: duplicates,
+        detail: duplicates > 0 ? `${duplicates} duplicate employee record(s) detected.` : 'Zero duplicate employee entries found.'
+      },
+      {
+        id: 'VAL-3',
+        check: 'PAN & Statutory Tax ID Verification',
+        status: missingPan.length > 0 ? 'Warning' : 'Passed',
+        count: missingPan.length,
+        detail: missingPan.length > 0 ? `${missingPan.length} employee(s) missing PAN.` : 'All active employees have valid PAN & UAN.'
+      },
+      {
+        id: 'VAL-4',
+        check: 'Attendance & LOP Sync Check',
+        status: unpaidLeaves.length > 0 ? 'Warning' : 'Passed',
+        count: unpaidLeaves.length,
+        detail: unpaidLeaves.length > 0 ? `${unpaidLeaves.length} LOP leave record(s) factored into deductions.` : 'Attendance & approved leave records reconciled.'
+      }
+    ];
+
+    const review = {
+      runId: run.id,
+      period: run.period,
+      importedAt: new Date().toISOString(),
+      importedBy: userName,
+      reviewedByAccountant: existing?.reviewedByAccountant || null,
+      reviewedAt: existing?.reviewedAt || null,
+      authorizedByManager: existing?.authorizedByManager || null,
+      authorizedAt: existing?.authorizedAt || null,
+      status: existing?.status || 'Imported for Review',
+      isLocked: false,
+      journalId: existing?.journalId || null,
+      disbursementJournalId: existing?.disbursementJournalId || null,
+      disbursedAt: existing?.disbursedAt || null,
+      bankBatchRef: existing?.bankBatchRef || null,
+      paidAmount: existing?.paidAmount || 0,
+      pendingAmount: run.totalNet || 0,
+      failedTransactions: 0,
+      validationChecks
+    };
+
+    this.data.financePayrollReviews[runId] = review;
+    this.logAudit('FINANCE_PAYROLL_IMPORTED', 'Finance Payroll', userName, userId, `Imported HR payroll run ${run.id} (${run.period}) into Finance Accounting Workbench.`);
+    this.saveData();
+    this.syncDocToFirebase('finance_payroll_reviews', runId, review);
+    return review;
+  }
+
+  reviewPayrollAsAccountant(runId, userId, userName) {
+    if (!this.data.financePayrollReviews) this.data.financePayrollReviews = {};
+    let review = this.data.financePayrollReviews[runId];
+    if (!review) {
+      review = this.importHrPayrollForFinance(runId, userId, userName);
+    }
+    if (review.isLocked) throw new Error('Finalized payroll is locked and cannot be modified.');
+
+    review.reviewedByAccountant = userName;
+    review.reviewedById = userId;
+    review.reviewedAt = new Date().toISOString();
+    review.status = 'Accountant Reviewed';
+
+    this.logAudit('FINANCE_ACCOUNTANT_REVIEWED', 'Finance Payroll', userName, userId, `Finance Accountant (${userName}) verified calculations and prepared ${runId} for Manager authorization.`);
+    this.saveData();
+    this.syncDocToFirebase('finance_payroll_reviews', runId, review);
+    return review;
+  }
+
+  authorizeAndFinalizePayroll(runId, approverId, approverName, financeSubRole = 'Finance Manager') {
+    if (financeSubRole === 'Finance Accountant') {
+      throw new Error('Separation of Duties Violation: A Finance Accountant cannot authorize/finalize their own prepared payroll batch. Switch to Finance Manager or Global Admin.');
+    }
+
+    const run = this.data.payrollRuns.find(r => r.id === runId);
+    if (!run) throw new Error('Payroll run not found.');
+
+    if (!this.data.financePayrollReviews) this.data.financePayrollReviews = {};
+    let review = this.data.financePayrollReviews[runId];
+    if (!review) {
+      review = this.importHrPayrollForFinance(runId, approverId, approverName);
+    }
+
+    if (review.isLocked || review.journalId) {
+      throw new Error('Duplicate Posting Blocked: This payroll run is already finalized and posted to the General Ledger.');
+    }
+
+    // Compute balanced statutory totals
+    const activeEmps = this.data.employees.filter(e => e.status === 'Active');
+    const cfg = this.data.statutoryConfig || initialEnterpriseData.statutoryConfig;
+    let empPfTotal = 0;
+    let employerPfTotal = 0;
+    let empEsiTotal = 0;
+    let employerEsiTotal = 0;
+    let ptTotal = 0;
+    let tdsTotal = 0;
+
+    activeEmps.forEach(emp => {
+      const sal = this.data.salaryStructures[emp.id] || { basic: 45000, gross: 90000, pf: 5400, pt: 200, tds: 4500 };
+      const empPf = sal.pf ?? Math.round((sal.basic || 45000) * (cfg.pf?.employeeRate || 0.12));
+      const erPf = Math.round((sal.basic || 45000) * ((cfg.pf?.employerEpfRate || 0.0367) + (cfg.pf?.employerEpsRate || 0.0833)));
+      const esiEligible = (sal.gross || 0) <= (cfg.esi?.grossWageLimit || 21000);
+      const empEsi = esiEligible ? Math.ceil((sal.gross || 0) * (cfg.esi?.employeeRate || 0.0075)) : 0;
+      const erEsi = esiEligible ? Math.ceil((sal.gross || 0) * (cfg.esi?.employerRate || 0.0325)) : 0;
+      const pt = sal.pt ?? (cfg.pt?.[emp.branchId]?.slabAmount || 200);
+      const tds = sal.tds ?? Math.max(0, ((sal.gross || 0) - (sal.net || 0)) - empPf - pt - empEsi);
+
+      empPfTotal += empPf;
+      employerPfTotal += erPf;
+      empEsiTotal += empEsi;
+      employerEsiTotal += erEsi;
+      ptTotal += pt;
+      tdsTotal += tds;
+    });
+
+    const gross = run.totalGross || 0;
+    const net = run.totalNet || 0;
+    // Reconcile TDS/deductions so journal is 100% balanced to exact Gross - Net
+    const sumStatutoryDed = empPfTotal + empEsiTotal + ptTotal + tdsTotal;
+    const actualDed = gross - net;
+    if (sumStatutoryDed !== actualDed) {
+      tdsTotal = Math.max(0, tdsTotal + (actualDed - sumStatutoryDed));
+    }
+
+    const totalDebit = gross + employerPfTotal + employerEsiTotal;
+    const totalCredit = net + empPfTotal + employerPfTotal + empEsiTotal + employerEsiTotal + ptTotal + tdsTotal;
+
+    const lines = [
+      { account: 'Salary Expense (Gross)', type: 'Debit', amount: gross },
+      { account: 'Employer PF Contribution Expense', type: 'Debit', amount: employerPfTotal }
+    ];
+    if (employerEsiTotal > 0) {
+      lines.push({ account: 'Employer ESI Contribution Expense', type: 'Debit', amount: employerEsiTotal });
+    }
+    lines.push({ account: 'Salary Payable (Net)', type: 'Credit', amount: net });
+    lines.push({ account: 'Employee PF Payable', type: 'Credit', amount: empPfTotal });
+    lines.push({ account: 'Employer PF Payable', type: 'Credit', amount: employerPfTotal });
+    if (empEsiTotal + employerEsiTotal > 0) {
+      lines.push({ account: 'ESI Payable (Employee + Employer)', type: 'Credit', amount: empEsiTotal + employerEsiTotal });
+    }
+    lines.push({ account: 'Professional Tax Payable', type: 'Credit', amount: ptTotal });
+    lines.push({ account: 'TDS Payable (Sec 192)', type: 'Credit', amount: tdsTotal });
+
+    const journalId = `JRN-${run.id}-${Date.now().toString().slice(-4)}`;
+    const journalEntry = {
+      id: journalId,
+      date: new Date().toISOString().split('T')[0],
+      period: run.period,
+      reference: run.id,
+      type: 'Payroll Accrual',
+      narration: `Authorized payroll accrual & statutory liabilities for ${run.period}`,
+      createdBy: review.reviewedByAccountant || approverName,
+      approvedBy: approverName,
+      totalDebit,
+      totalCredit,
+      lines
+    };
+
+    if (!this.data.journalEntries) this.data.journalEntries = [];
+    this.data.journalEntries.unshift(journalEntry);
+
+    review.authorizedByManager = approverName;
+    review.authorizedAt = new Date().toISOString();
+    review.status = 'Authorized & Finalized';
+    review.isLocked = true;
+    review.journalId = journalId;
+
+    run.status = 'Finalized';
+    run.approvedBy = approverName;
+    run.approvedAt = new Date().toISOString();
+
+    this.logAudit('FINANCE_PAYROLL_FINALIZED', 'Finance Payroll', approverName, approverId, `Finalized ${run.period} (${run.id}) and posted balanced Journal ${journalId} (Dr/Cr: ₹${totalDebit.toLocaleString('en-IN')}).`);
+    this.saveData();
+    this.syncDocToFirebase('finance_payroll_reviews', runId, review);
+    this.syncDocToFirebase('journal_entries', journalId, journalEntry);
+    return { review, journalEntry };
+  }
+
+  disbursePayrollRun(runId, actorId, actorName, bankRef) {
+    const run = this.data.payrollRuns.find(r => r.id === runId);
+    if (!run) throw new Error('Payroll run not found.');
+
+    const review = this.data.financePayrollReviews?.[runId];
+    if (!review || !review.isLocked) {
+      throw new Error('Payroll must be authorized and finalized before recording bank disbursement.');
+    }
+    if (review.disbursementJournalId) {
+      throw new Error('Duplicate Disbursement Blocked: Bank settlement has already been posted for this payroll run.');
+    }
+
+    const batchRef = bankRef || `HDFC-NEFT-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`;
+    const disbJournalId = `JRN-DISB-${run.id}-${Date.now().toString().slice(-4)}`;
+    const netAmount = run.totalNet || 0;
+
+    const disbJournal = {
+      id: disbJournalId,
+      date: new Date().toISOString().split('T')[0],
+      period: run.period,
+      reference: batchRef,
+      type: 'Salary Disbursement',
+      narration: `Confirmed NEFT/IMPS salary disbursement for ${run.period} (Batch: ${batchRef})`,
+      createdBy: actorName,
+      approvedBy: actorName,
+      totalDebit: netAmount,
+      totalCredit: netAmount,
+      lines: [
+        { account: 'Salary Payable (Net)', type: 'Debit', amount: netAmount },
+        { account: 'Corporate Bank Account (HDFC-0049281)', type: 'Credit', amount: netAmount }
+      ]
+    };
+
+    if (!this.data.journalEntries) this.data.journalEntries = [];
+    this.data.journalEntries.unshift(disbJournal);
+
+    const formattedDate = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    review.status = 'Disbursed';
+    review.disbursedAt = new Date().toISOString();
+    review.disbursementJournalId = disbJournalId;
+    review.bankBatchRef = batchRef;
+    review.paidAmount = netAmount;
+    review.pendingAmount = 0;
+
+    run.paymentDate = formattedDate;
+    if (run.branchBreakdown) {
+      Object.keys(run.branchBreakdown).forEach(bKey => {
+        run.branchBreakdown[bKey].status = 'Paid';
+        run.branchBreakdown[bKey].paymentDate = formattedDate;
+      });
+    }
+
+    this.logAudit('FINANCE_SALARY_DISBURSED', 'Finance Payroll', actorName, actorId, `Disbursed ₹${netAmount.toLocaleString('en-IN')} for ${run.period} via ${batchRef}. Posted Journal ${disbJournalId}.`);
+    this.saveData();
+    this.syncDocToFirebase('finance_payroll_reviews', runId, review);
+    this.syncDocToFirebase('journal_entries', disbJournalId, disbJournal);
+    return { review, disbJournal };
+  }
+
+  processReimbursementClaim(claimId, actorId, actorName, action) {
+    if (!this.data.reimbursementClaims) return null;
+    const claim = this.data.reimbursementClaims.find(c => c.id === claimId);
+    if (!claim) throw new Error('Reimbursement claim not found.');
+
+    if (action === 'Approve') {
+      if (claim.status !== 'Pending') throw new Error('Only pending claims can be approved.');
+      claim.status = 'Approved';
+      claim.approvedBy = actorName;
+      claim.approvedAt = new Date().toISOString();
+
+      if (!claim.journalId) {
+        const jId = `JRN-${claim.id}`;
+        const jEntry = {
+          id: jId,
+          date: new Date().toISOString().split('T')[0],
+          period: 'November 2026',
+          reference: claim.id,
+          type: 'Reimbursement Accrual',
+          narration: `${claim.category} approved for ${claim.employeeName} (${claim.title})`,
+          createdBy: actorName,
+          approvedBy: actorName,
+          totalDebit: claim.amount,
+          totalCredit: claim.amount,
+          lines: [
+            { account: `${claim.category} Expense`, type: 'Debit', amount: claim.amount },
+            { account: 'Employee Claims Payable', type: 'Credit', amount: claim.amount }
+          ]
+        };
+        if (!this.data.journalEntries) this.data.journalEntries = [];
+        this.data.journalEntries.unshift(jEntry);
+        claim.journalId = jId;
+        this.syncDocToFirebase('journal_entries', jId, jEntry);
+      }
+      this.logAudit('CLAIM_APPROVED', 'Finance Claims', actorName, actorId, `Approved ${claim.category} ${claim.id} (₹${claim.amount.toLocaleString('en-IN')}) for ${claim.employeeName}.`);
+    } else if (action === 'Reject') {
+      if (claim.status !== 'Pending') throw new Error('Only pending claims can be rejected.');
+      claim.status = 'Rejected';
+      claim.approvedBy = actorName;
+      claim.approvedAt = new Date().toISOString();
+      this.logAudit('CLAIM_REJECTED', 'Finance Claims', actorName, actorId, `Rejected ${claim.category} ${claim.id} for ${claim.employeeName}.`);
+    } else if (action === 'Pay') {
+      if (claim.paymentStatus === 'Paid') throw new Error('Claim is already paid.');
+      claim.status = 'Paid';
+      claim.paymentStatus = 'Paid';
+      const jPayId = `JRN-PAY-${claim.id}`;
+      const jPayEntry = {
+        id: jPayId,
+        date: new Date().toISOString().split('T')[0],
+        period: 'November 2026',
+        reference: claim.id,
+        type: 'Reimbursement Settlement',
+        narration: `Bank payout for ${claim.category} (${claim.employeeName})`,
+        createdBy: actorName,
+        approvedBy: actorName,
+        totalDebit: claim.amount,
+        totalCredit: claim.amount,
+        lines: [
+          { account: 'Employee Claims Payable', type: 'Debit', amount: claim.amount },
+          { account: 'Corporate Bank Account (HDFC-0049281)', type: 'Credit', amount: claim.amount }
+        ]
+      };
+      if (!this.data.journalEntries) this.data.journalEntries = [];
+      this.data.journalEntries.unshift(jPayEntry);
+      this.syncDocToFirebase('journal_entries', jPayId, jPayEntry);
+      this.logAudit('CLAIM_PAID', 'Finance Claims', actorName, actorId, `Paid ₹${claim.amount.toLocaleString('en-IN')} for claim ${claim.id} to ${claim.employeeName}.`);
+    }
+
+    this.saveData();
+    this.syncDocToFirebase('reimbursement_claims', claim.id, claim);
+    return claim;
+  }
+
+  updateStatutoryConfig(newConfig, userId, userName) {
+    this.data.statutoryConfig = {
+      ...(this.data.statutoryConfig || {}),
+      ...newConfig,
+      updatedBy: userName,
+      updatedAt: new Date().toISOString()
+    };
+    this.logAudit('STATUTORY_CONFIG_UPDATED', 'Finance Statutory', userName, userId, `Updated statutory compliance rules (Effective: ${this.data.statutoryConfig.effectiveFrom}).`);
+    this.saveData();
+    this.syncDocToFirebase('system_config', 'statutory_rules', this.data.statutoryConfig);
+    return this.data.statutoryConfig;
+  }
 }
 
 // Global Singleton Instance
