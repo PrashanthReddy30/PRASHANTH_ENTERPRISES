@@ -2960,6 +2960,9 @@ export class HrmDataEngine {
   // --- 8. Role & User Access Control Center (Global Admin Controlled) ---
   updateRolePermissions(newRoleMatrix, adminUserId = 'PE000', adminUserName = 'Global Admin') {
     this.data.rolePermissions = newRoleMatrix;
+    if (typeof localStorage !== 'undefined') {
+      try { localStorage.setItem(ROLE_MATRIX_CACHE_KEY, JSON.stringify(newRoleMatrix)); } catch (e) {}
+    }
     this.logAudit(
       'ROLE_PERMISSIONS_UPDATED',
       'Access Control',
