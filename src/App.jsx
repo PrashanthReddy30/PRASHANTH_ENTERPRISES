@@ -37,17 +37,8 @@ import BranchMonitor from './pages/admin/BranchMonitor';
 import FinancePayrollManagement from './pages/finance/FinancePayrollManagement';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 
-// Root Route Landing Redirect Component (Global Admin strictly lands on /admin/dashboard)
+// Root Route Landing Redirect Component (All 6 roles land on Employee Home /home)
 function RootRouteRedirect() {
-  const { currentUser, permissions } = useAuth();
-  const roleTier = currentUser?.id === 'PE000' 
-    ? 'Global Admin' 
-    : (currentUser?.roleTier || currentUser?.systemRole || 'Employee');
-  const isGlobalAdmin = roleTier === 'Global Admin' || permissions?.isGlobalAdmin;
-
-  if (isGlobalAdmin) {
-    return <Navigate to="/admin/dashboard" replace />;
-  }
   return <Navigate to="/home" replace />;
 }
 

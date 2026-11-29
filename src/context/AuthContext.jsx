@@ -60,7 +60,7 @@ export const TEST_PERSONAS = {
     managerName: 'Rajesh Kannan',
     avatar: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150',
     portal: 'HR',
-    route: '/hr/dashboard'
+    route: '/home'
   },
   'Central HR': {
     id: 'PE016',
@@ -79,7 +79,7 @@ export const TEST_PERSONAS = {
     managerName: 'Prashanth Reddy',
     avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150',
     portal: 'HR',
-    route: '/hr/dashboard'
+    route: '/home'
   },
   Finance: {
     id: 'PE010',
@@ -98,7 +98,7 @@ export const TEST_PERSONAS = {
     managerName: 'Prashanth Reddy',
     avatar: 'https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?w=150',
     portal: 'HR',
-    route: '/finance-hub/payroll'
+    route: '/home'
   },
   'Global Admin': {
     id: 'PE000',
@@ -117,7 +117,7 @@ export const TEST_PERSONAS = {
     managerName: 'Board of Directors',
     avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
     portal: 'GLOBAL_ADMIN',
-    route: '/admin/dashboard'
+    route: '/home'
   }
 };
 
