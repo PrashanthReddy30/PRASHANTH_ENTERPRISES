@@ -137,7 +137,7 @@ export async function searchEmployees(rawQuery, currentUser, options = {}) {
 
     // 2. Multi-field match
     if (matchesEmployeeCriteria(emp, queryLower, queryDigits)) {
-      matched.push(formatEmployeeSuggestion(emp));
+      matched.push(formatEmployeeSuggestion(emp, currentUser));
       if (matched.length >= maxResults) {
         break;
       }
@@ -193,8 +193,9 @@ function matchesEmployeeCriteria(emp, queryLower, queryDigits) {
 /**
  * Formats an employee record into a clean search suggestion model
  */
-function formatEmployeeSuggestion(emp) {
-  return {
+function formatEmployeeSuggestion(emp, currentUser = null) {
+  const canFull = currentUser ? canOpenFullProfileFromSearch(currentUser, emp) : false;
+  const basicPayload = {
     id: emp.id,
     employeeId: emp.employeeId,
     name: emp.name,
@@ -209,9 +210,12 @@ function formatEmployeeSuggestion(emp) {
     joiningDate: emp.joiningDate,
     phone: emp.personal?.mobile || emp.phone,
     email: emp.email || emp.personal?.officialEmail,
-    personalEmail: emp.personal?.personalEmail,
     managerName: emp.managerName || emp.employment?.reportingManagerName || 'Board of Directors',
-    raw: emp
+    canViewFullDetails: canFull
+  };
+  return {
+    ...basicPayload,
+    raw: canFull ? { ...emp, canViewFullDetails: true } : basicPayload
   };
 }
 
