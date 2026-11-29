@@ -61,7 +61,7 @@ export function HrGlobalEmployeeSearch({ isMobile = false }) {
     const currentScale = window.visualViewport?.scale || 1;
     meta.setAttribute(
       'content',
-      `width=device-width, initial-scale=1.0, maximum-scale=${currentScale}, user-scalable=yes, viewport-fit=cover`
+      `width=device-width, initial-scale=1.0, maximum-scale=${currentScale}, user-scalable=no, viewport-fit=cover`
     );
   };
 
@@ -200,7 +200,12 @@ export function HrGlobalEmployeeSearch({ isMobile = false }) {
           }}
           onBlur={restoreViewportZoom}
           onKeyDown={handleKeyDown}
-          style={{ touchAction: 'manipulation' }}
+          autoComplete="off"
+          enterKeyHint="search"
+          style={{
+            touchAction: 'manipulation',
+            fontSize: typeof window !== 'undefined' && window.innerWidth < 768 ? '16px' : undefined
+          }}
           placeholder="Search employee by Name, Mobile Number, Employee ID or Gmail..."
           aria-label="Search employee by Name, Mobile Number, Employee ID or Gmail"
           className="w-full rounded-xl border border-slate-200 bg-slate-50/90 py-2 pl-10 pr-10 text-base md:text-sm font-medium text-slate-800 placeholder-slate-400 outline-none transition focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-500/20 shadow-2xs"
