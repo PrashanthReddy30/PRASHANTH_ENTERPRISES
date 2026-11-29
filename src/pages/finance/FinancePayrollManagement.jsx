@@ -480,13 +480,13 @@ export function FinancePayrollManagement() {
 
       {/* FINANCE DASHBOARD MODULE */}
       {deptModule === 'financeDashboard' && (
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-            <h2 className="text-xl font-extrabold text-slate-900">Finance Department Dashboard</h2>
-            <p className="text-xs text-slate-500 mt-1">
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs">
+            <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">Finance Department Dashboard</h2>
+            <p className="text-xs text-slate-500 mt-0.5">
               Consolidated corporate financial position across Hyderabad, Chennai, and Mumbai hubs.
             </p>
-            <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
               <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
                 <p className="text-[10px] font-bold uppercase text-slate-500">Monthly Net Payroll Payable</p>
                 <p className="text-xl font-black text-slate-900 mt-1">{formatINR(summaryTotals.netPayable)}</p>
@@ -524,8 +524,8 @@ export function FinancePayrollManagement() {
 
       {/* INCOME, EXPENSES, VENDORS & RECEIVABLES MODULE */}
       {deptModule === 'accounting' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-3">
             <h3 className="text-base font-bold text-slate-900">Income Management & Customer Receivables</h3>
             <div className="space-y-2.5 text-xs">
               {[
@@ -577,9 +577,9 @@ export function FinancePayrollManagement() {
 
       {/* BANKING, CASH & GENERAL LEDGER MODULE */}
       {deptModule === 'bankingGl' && (
-        <div className="space-y-6">
+        <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs">
               <p className="text-[10px] font-bold uppercase text-slate-500">HDFC Corporate Operating A/C</p>
               <p className="text-2xl font-black text-slate-900 mt-1">{formatINR(36400000)}</p>
               <p className="text-[11px] text-emerald-600 font-semibold mt-1">Primary Payroll & Vendor Settlement</p>
