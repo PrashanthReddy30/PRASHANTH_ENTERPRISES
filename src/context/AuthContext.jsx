@@ -386,9 +386,56 @@ export function AuthProvider({ children }) {
     return false;
   };
 
-  // Helper 6: getBranchScope()
-  const getBranchScope = () => {
-    return scopeVal;
+  // Helper 6: getPermission(user, moduleKey) — Single Source of Truth from live Matrix
+  const resolveMatrixRowForUser = (targetUser = currentUser) => {
+    if (!targetUser) return roleRow;
+    const targetRaw = targetUser.id === 'PE000'
+      ? 'Global Admin'
+      : (targetUser.roleTier || targetUser.systemRole || 'Employee');
+    return rolePermissionsList.find(r => normalizeRoleKey(r.role) === normalizeRoleKey(targetRaw)) || roleRow;
+  };
+
+  const getPermission = (userOrModule, maybeModuleKey) => {
+    const hasUserObj = userOrModule && typeof userOrModule === 'object';
+    const targetUser = hasUserObj ? userOrModule : currentUser;
+    const moduleKey = hasUserObj ? maybeModuleKey : userOrModule;
+    const row = resolveMatrixRowForUser(targetUser);
+    const userOverrides = targetUser?.permissionsOverride || {};
+    const targetIsGlobal = targetUser?.id === 'PE000' || normalizeRoleKey(row?.role) === 'globaladmin';
+
+    const mapKey = {
+      viewEmployees: 've', employees: 've', ve: 've',
+      manageEmployees: 'me', me: 'me',
+      attendance: 'att', att: 'att',
+      leaves: 'al', al: 'al',
+      payroll: 'pay', finance: 'pay', pay: 'pay',
+      recruitment: 'rec', onboarding: 'rec', hiring: 'rec', rec: 'rec',
+      auditLogs: 'aud', audit: 'aud', aud: 'aud'
+    }[moduleKey];
+
+    if (!mapKey) return 'None';
+    if (targetIsGlobal) return mapKey === 'pay' ? 'Full Audit' : 'Full';
+    if (userOverrides[mapKey] !== undefined) return userOverrides[mapKey];
+    return row?.[mapKey] ?? 'None';
+  };
+
+  // Helper 7: getBranchScope(user, moduleKey) — Reads Matrix BRANCH SCOPE + module-level 'Full' vs 'Branch'
+  const getBranchScope = (user = currentUser, moduleKey = null) => {
+    const row = resolveMatrixRowForUser(user);
+    const targetIsGlobal = user?.id === 'PE000' || normalizeRoleKey(row?.role) === 'globaladmin';
+    if (targetIsGlobal) return 'Company-Wide';
+
+    if (moduleKey) {
+      const modPerm = getPermission(user, moduleKey);
+      if (modPerm === 'Full' || modPerm === 'Full Process' || modPerm === 'Full Audit') {
+        return 'All Hubs';
+      }
+      if (modPerm === 'Branch') {
+        return 'Assigned Hub';
+      }
+    }
+
+    return user?.permissionsOverride?.scope || row?.scope || user?.branchScope || 'Assigned Hub';
   };
 
   // Helper 7: filterByScope(items, options)
@@ -462,6 +509,7 @@ export function AuthProvider({ children }) {
     getBranchScope,
 
     // Core Checkers
+    getPermission,
     canView,
     canManage,
     canApproveLeaves,
@@ -498,11 +546,11 @@ export function AuthProvider({ children }) {
       scopedEmployees = storeData.employees.filter(e => (e.branch || '').toLowerCase() === userBranchStr);
     }
 
-    // 2. Salary Structures & CTC (Strict Confidential Zero Data Leakage)
+    // 2. Salary Structures & CTC (100% Matrix-Driven)
     let scopedSalaries = {};
-    if (isFinance || role === 'Central HR') {
+    if (payVal === 'Full Process' || payVal === 'Full Audit' || (payVal === 'Verify' && scopeVal !== 'Assigned Hub')) {
       scopedSalaries = storeData.salaryStructures || {};
-    } else if (role === 'Branch HR') {
+    } else if (payVal === 'Verify') {
       const allowedEmpIds = new Set(scopedEmployees.map(e => e.id));
       scopedSalaries = Object.fromEntries(
         Object.entries(storeData.salaryStructures || {}).filter(([empId]) => allowedEmpIds.has(empId))
@@ -519,49 +567,44 @@ export function AuthProvider({ children }) {
       scopedPayrollRuns = storeData.payrollRuns || [];
     }
 
-    // 4. Leave Requests
+    // 4. Leave Requests (100% Matrix-Driven: Full -> All Hubs, Branch -> Assigned Branch, Direct Reports -> Team)
     let scopedLeaves = [];
-    if (role === 'Central HR') {
+    if (alVal === 'Full') {
       scopedLeaves = storeData.leaveRequests || [];
-    } else if (role === 'Branch HR') {
+    } else if (alVal === 'Branch') {
       scopedLeaves = (storeData.leaveRequests || []).filter(l => (l.branch || '').toLowerCase() === userBranchStr);
-    } else if (role === 'Manager') {
+    } else if (alVal === 'Direct Reports' || alVal === 'Team') {
       scopedLeaves = (storeData.leaveRequests || []).filter(l => l.employeeId === currentUser.id || (storeData.employees.find(e => e.id === l.employeeId && isUserDirectReport(e))));
     } else {
       scopedLeaves = (storeData.leaveRequests || []).filter(l => l.employeeId === currentUser.id || l.employeeId === currentUser.employeeId);
     }
 
-    // 5. Attendance Records
+    // 5. Attendance Records (100% Matrix-Driven)
     let scopedAttendance = [];
-    if (role === 'Central HR') {
+    if (attVal === 'Full' || (attVal === 'Read' && scopeVal !== 'Assigned Hub')) {
       scopedAttendance = storeData.attendance || [];
-    } else if (role === 'Branch HR') {
+    } else if (attVal === 'Branch') {
       scopedAttendance = (storeData.attendance || []).filter(a => (a.branch || '').toLowerCase() === userBranchStr);
-    } else if (role === 'Manager') {
+    } else if (attVal === 'Team') {
       scopedAttendance = (storeData.attendance || []).filter(a => a.employeeId === currentUser.id || (storeData.employees.find(e => e.id === a.employeeId && isUserDirectReport(e))));
     } else {
       scopedAttendance = (storeData.attendance || []).filter(a => a.employeeId === currentUser.id || a.employeeId === currentUser.employeeId);
     }
 
-    // 6. Recruitment / Onboarding (Zero-Trust Scoped)
+    // 6. Recruitment / Onboarding (100% Matrix-Driven: Full -> All Hubs, Branch -> Assigned Branch, None/View Jobs -> Read-Only Open Jobs)
     let scopedOnboarding = [];
     let scopedCandidates = [];
     let scopedRecruitmentJobs = [];
 
-    const isHrRecruitmentRole = isGlobalAdmin || role === 'Central HR' || role === 'HR Admin' || role === 'Branch HR';
-
-    if (isHrRecruitmentRole && canView('recruitment')) {
-      if (role === 'Branch HR' || recVal === 'Branch') {
-        scopedOnboarding = (storeData.onboardingCases || []).filter(o => (o.branch || o.employment?.branch || '').toLowerCase() === userBranchStr);
-        scopedCandidates = (storeData.candidates || []).filter(c => (c.branch || '').toLowerCase() === userBranchStr);
-        scopedRecruitmentJobs = (storeData.recruitmentJobs || []).filter(j => (j.branch || '').toLowerCase() === userBranchStr);
-      } else {
-        scopedOnboarding = storeData.onboardingCases || [];
-        scopedCandidates = storeData.candidates || [];
-        scopedRecruitmentJobs = storeData.recruitmentJobs || [];
-      }
+    if (recVal === 'Full') {
+      scopedOnboarding = storeData.onboardingCases || [];
+      scopedCandidates = storeData.candidates || [];
+      scopedRecruitmentJobs = storeData.recruitmentJobs || [];
+    } else if (recVal === 'Branch') {
+      scopedOnboarding = (storeData.onboardingCases || []).filter(o => (o.branch || o.employment?.branch || '').toLowerCase() === userBranchStr);
+      scopedCandidates = (storeData.candidates || []).filter(c => (c.branch || '').toLowerCase() === userBranchStr);
+      scopedRecruitmentJobs = (storeData.recruitmentJobs || []).filter(j => (j.branch || '').toLowerCase() === userBranchStr);
     } else {
-      // Non-HR roles (Employee, Manager, Finance): Zero-Trust strip candidates/pipeline & expose ONLY Open job postings (read-only)
       scopedOnboarding = [];
       scopedCandidates = [];
       scopedRecruitmentJobs = (storeData.recruitmentJobs || [])
