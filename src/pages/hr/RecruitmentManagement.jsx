@@ -22,10 +22,17 @@ import {
   UserCheck
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { AccessRestricted } from '../../components/common/AccessRestricted';
 
 export function RecruitmentManagement() {
   const navigate = useNavigate();
-  const { storeData, hrmStore, currentUser } = useAuth();
+  const { storeData, hrmStore, currentUser, permissions } = useAuth();
+
+  const roleTier = currentUser?.id === 'PE000'
+    ? 'Global Admin'
+    : (currentUser?.roleTier || currentUser?.systemRole || 'Employee');
+  const isHrAdminOrGlobal = permissions?.isGlobalAdmin || ['Global Admin', 'Central HR', 'HR Admin', 'Branch HR'].includes(roleTier);
+  const isBranchHrOnly = !permissions?.isGlobalAdmin && roleTier === 'Branch HR';
 
   const [activeTab, setActiveTab] = useState('pipeline'); // 'pipeline' | 'openings'
   const [selectedJobFilter, setSelectedJobFilter] = useState('ALL');
@@ -36,12 +43,21 @@ export function RecruitmentManagement() {
   const [newJobData, setNewJobData] = useState({
     title: '',
     department: 'Information Technology',
-    branch: 'Hyderabad',
-    branchId: 'HYD',
+    branch: isBranchHrOnly ? (currentUser?.branch || 'Hyderabad') : 'Hyderabad',
+    branchId: isBranchHrOnly ? (currentUser?.branchId || 'HYD') : 'HYD',
     type: 'Full-Time',
     experience: '3-5 Years',
     vacancies: 1
   });
+
+  if (!isHrAdminOrGlobal) {
+    return (
+      <AccessRestricted
+        moduleName="Hiring & Recruitment Management"
+        returnPath="/home"
+      />
+    );
+  }
 
   const showToast = (msg) => {
     setToastMessage(msg);
