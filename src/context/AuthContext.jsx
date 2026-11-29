@@ -98,7 +98,7 @@ export const TEST_PERSONAS = {
     managerName: 'Prashanth Reddy',
     avatar: 'https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?w=150',
     portal: 'HR',
-    route: '/hr/payroll'
+    route: '/finance-hub/payroll'
   },
   'Global Admin': {
     id: 'PE000',
