@@ -28,11 +28,11 @@ export function RecruitmentManagement() {
   const navigate = useNavigate();
   const { storeData, hrmStore, currentUser, permissions } = useAuth();
 
-  const roleTier = currentUser?.id === 'PE000'
-    ? 'Global Admin'
-    : (currentUser?.roleTier || currentUser?.systemRole || 'Employee');
-  const isHrAdminOrGlobal = permissions?.isGlobalAdmin || ['Global Admin', 'Central HR', 'HR Admin', 'Branch HR'].includes(roleTier);
-  const isBranchHrOnly = !permissions?.isGlobalAdmin && roleTier === 'Branch HR';
+  const recPerm = permissions?.getPermission
+    ? permissions.getPermission(currentUser, 'recruitment')
+    : (permissions?.roleRow?.rec || 'None');
+  const isHrAdminOrGlobal = permissions?.isGlobalAdmin || recPerm === 'Full' || recPerm === 'Branch';
+  const isBranchHrOnly = !permissions?.isGlobalAdmin && recPerm === 'Branch';
 
   const [activeTab, setActiveTab] = useState('pipeline'); // 'pipeline' | 'openings'
   const [selectedJobFilter, setSelectedJobFilter] = useState('ALL');
