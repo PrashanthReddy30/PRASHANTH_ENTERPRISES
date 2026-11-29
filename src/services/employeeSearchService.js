@@ -30,38 +30,41 @@ export const normalizeEmail = (email) => {
  * - Branch HR: Can ONLY search employees within their authorized branch (branchId).
  */
 const getLiveEmployeePerm = (currentUser) => {
-  if (!currentUser) return { ve: 'None', scope: 'Self' };
+  if (!currentUser) return { ve: 'None', searchAccess: 'None', scope: 'Self' };
   const rawRole = currentUser.id === 'PE000'
     ? 'Global Admin'
     : (currentUser.roleTier || currentUser.systemRole || 'Employee');
-  if (rawRole === 'Global Admin') return { ve: 'Full', scope: 'Company-Wide' };
+  if (rawRole === 'Global Admin') return { ve: 'Full', searchAccess: 'Full', scope: 'Company-Wide' };
   const norm = (s) => String(s || '').toLowerCase().replace(/[\s_]+/g, '');
   const matrix = hrmStore.data?.rolePermissions || [];
   const row = matrix.find(r => norm(r.role) === norm(rawRole)) || {};
   const ov = currentUser.permissionsOverride || {};
+  const defaultSearch = rawRole === 'Central HR' ? 'Full' : (rawRole === 'Manager' || rawRole === 'Branch HR' ? 'Branch' : 'Basic');
   return {
     ve: ov.ve !== undefined ? ov.ve : (row.ve || 'Self'),
+    searchAccess: ov.searchAccess !== undefined ? ov.searchAccess : (row.searchAccess || defaultSearch),
     scope: ov.scope !== undefined ? ov.scope : (row.scope || currentUser.branchScope || 'Assigned Hub')
   };
 };
 
+export const canOpenFullProfileFromSearch = (currentUser, employee) => {
+  if (!currentUser || !employee) return false;
+  const { searchAccess } = getLiveEmployeePerm(currentUser);
+  if (searchAccess === 'Full') return true;
+  if (searchAccess === 'Branch') {
+    const userBranchId = (currentUser.branchId || '').toLowerCase();
+    const userBranch = (currentUser.branch || '').toLowerCase();
+    const empBranchId = (employee.branchId || '').toLowerCase();
+    const empBranch = (employee.branch || '').toLowerCase();
+    return (userBranchId && empBranchId === userBranchId) || (userBranch && empBranch === userBranch);
+  }
+  return false;
+};
+
 export const isAuthorizedForEmployee = (currentUser, employee) => {
   if (!currentUser || !employee) return false;
-  const { ve, scope } = getLiveEmployeePerm(currentUser);
-
-  if (ve === 'Full' || (ve === 'Read' && scope !== 'Assigned Hub')) {
-    return true;
-  }
-  if (ve === 'Branch') {
-    return employee.branchId === currentUser.branchId;
-  }
-  if (ve === 'Team') {
-    return employee.id === currentUser.id || employee.managerId === currentUser.id || employee.reportingManagerId === currentUser.id;
-  }
-  if (ve === 'Self' || ve === 'None') {
-    return employee.id === currentUser.id;
-  }
-  return employee.branchId === currentUser.branchId;
+  const { searchAccess } = getLiveEmployeePerm(currentUser);
+  return searchAccess !== 'None';
 };
 
 /**
