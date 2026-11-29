@@ -265,12 +265,14 @@ export function AuthProvider({ children }) {
       case 'recruitment':
       case 'onboarding':
       case 'rec':
-        return !isNone(recVal) && recVal !== 'None';
+        return !isNone(recVal) && recVal !== 'None' && recVal !== 'View Jobs';
       case 'audit':
       case 'aud':
         return !isNone(audVal) && audVal !== 'None';
+      case 'branchMonitor':
+        return isGlobalAdmin || (!isNone(audVal) && (scopeVal === 'All Hubs' || scopeVal === 'Company-Wide'));
       case 'settings':
-        return isGlobalAdmin || isHR;
+        return isGlobalAdmin;
       default:
         return true;
     }
