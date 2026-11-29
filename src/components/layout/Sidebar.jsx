@@ -120,7 +120,7 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
     ];
   }
 
-  const portalBadge = isGlobalAdminRoute
+  const portalBadge = roleTier === 'Global Admin' || isGlobalAdminRoute
     ? { text: 'GLOBAL ADMIN', color: 'bg-purple-500/20 text-purple-300' }
     : roleTier === 'Finance'
       ? { text: 'FINANCE + ESS', color: 'bg-amber-500/20 text-amber-300' }
