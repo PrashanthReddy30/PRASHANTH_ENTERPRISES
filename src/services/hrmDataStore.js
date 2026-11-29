@@ -3568,7 +3568,7 @@ export class HrmDataEngine {
     this.data.onboardingCases.unshift(newCase);
     this.logAudit('ONBOARDING_INITIATED', 'Onboarding', hrUserName, hrUserId, `Initiated onboarding case ${newCase.id} for candidate ${candidate.name}`);
     this.saveData();
-    this.syncDocToFirebase('onboarding_cases', newCase.id, newCase);
+    this._syncOnboardingRecord(newCase);
     return newCase;
   }
 
@@ -3576,7 +3576,7 @@ export class HrmDataEngine {
     if (!this.data.onboardingCases) this.data.onboardingCases = [];
     const idx = this.data.onboardingCases.findIndex(c => c.id === caseData.id);
     if (idx === -1) {
-      throw new Error(`Onboarding case ${caseData.id} not found.`);
+      return this.ensureOnboardingCasePersisted(caseData, hrUserName, hrUserId);
     }
 
     const updated = {
@@ -3595,16 +3595,24 @@ export class HrmDataEngine {
     this.data.onboardingCases[idx] = updated;
     this.logAudit('ONBOARDING_DRAFT_SAVED', 'Onboarding', hrUserName, hrUserId, `Saved onboarding draft for ${updated.personal?.fullName || updated.id}`);
     this.saveData();
-    this.syncDocToFirebase('onboarding_cases', updated.id, updated);
+    this._syncOnboardingRecord(updated);
     return updated;
   }
 
   sendOnboardingInvitation(caseId, emailOptions = {}, hrUserName = 'HR Admin', hrUserId = 'HR') {
-    const obCase = (this.data.onboardingCases || []).find(c => c.id === caseId);
+    if (!this.data.onboardingCases) this.data.onboardingCases = [];
+    let obCase = this.data.onboardingCases.find(c => c.id === caseId || (emailOptions.caseData?.token && c.token === emailOptions.caseData.token));
+    if (!obCase && emailOptions.caseData) {
+      obCase = this.ensureOnboardingCasePersisted(emailOptions.caseData, hrUserName, hrUserId);
+    }
     if (!obCase) throw new Error('Onboarding case not found.');
 
     const recipient = emailOptions.recipient || obCase.personal?.personalEmail || obCase.candidateInfo?.email;
-    obCase.status = 'Invitation Sent';
+    obCase.status = emailOptions.status || 'Pending';
+    obCase.candidateName = obCase.personal?.fullName || obCase.candidateInfo?.name || 'Candidate';
+    obCase.email = recipient;
+    obCase.selectedLetters = this._buildSelectedLetters(obCase);
+    obCase.expiresAt = obCase.expiresAt || new Date(Date.now() + 30 * 86400000).toISOString();
     obCase.emailTracking = {
       sentAt: new Date().toISOString(),
       sentTo: recipient,
@@ -3612,6 +3620,7 @@ export class HrmDataEngine {
       status: 'Sent'
     };
 
+    if (!Array.isArray(obCase.timeline)) obCase.timeline = [];
     obCase.timeline.unshift({
       action: 'INVITATION_SENT',
       by: hrUserName,
@@ -3632,13 +3641,24 @@ export class HrmDataEngine {
 
     this.logAudit('ONBOARDING_INVITATION_SENT', 'Onboarding', hrUserName, hrUserId, `Sent onboarding invitation to ${recipient} for case ${obCase.id}`);
     this.saveData();
-    this.syncDocToFirebase('onboarding_cases', obCase.id, obCase);
+    this._syncOnboardingRecord(obCase);
     return obCase;
   }
 
   submitEmployeeOnboarding(token, submissionData) {
-    const obCase = (this.data.onboardingCases || []).find(c => c.token === token);
+    if (!this.data.onboardingCases) this.data.onboardingCases = [];
+    let obCase = this.data.onboardingCases.find(c => c.token === token);
+    if (!obCase) {
+      const fromStorage = this._getOnboardingTokenFromLocalStorage(token);
+      if (fromStorage) {
+        this.data.onboardingCases.unshift(fromStorage);
+        obCase = fromStorage;
+      }
+    }
     if (!obCase) throw new Error('Invalid or expired onboarding session token.');
+    if (obCase.expiresAt && new Date(obCase.expiresAt).getTime() < Date.now()) {
+      throw new Error('This onboarding invitation link has expired.');
+    }
 
     // Merge employee submission
     if (submissionData.personal) obCase.personal = { ...obCase.personal, ...submissionData.personal };
@@ -3684,7 +3704,7 @@ export class HrmDataEngine {
 
     this.logAudit('ONBOARDING_SUBMITTED', 'Onboarding', obCase.personal?.fullName, 'EMPLOYEE', `Submitted onboarding packet for case ${obCase.id}`);
     this.saveData();
-    this.syncDocToFirebase('onboarding_cases', obCase.id, obCase);
+    this._syncOnboardingRecord(obCase);
     return obCase;
   }
 
