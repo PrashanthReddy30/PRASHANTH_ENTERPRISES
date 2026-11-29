@@ -218,6 +218,11 @@ service cloud.firestore {
       allow write: if isGlobalAdmin();
     }
 
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if isGlobalAdmin();
+    }
+
     // 10. Regional Hubs & Departments
     match /branches/{branchId} {
       allow read: if isSignedIn();
