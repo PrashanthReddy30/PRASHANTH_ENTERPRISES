@@ -425,14 +425,15 @@ export function BranchMonitor() {
               <div className="relative">
                 <MapPin className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
                 <select
-                  value={selectedBranch}
+                  value={effectiveSelectedBranch}
+                  disabled={isBranchOnlyMonitor}
                   onChange={(e) => setSelectedBranch(e.target.value)}
-                  className="rounded-xl border border-white/20 bg-slate-800/90 py-1.5 pl-8 pr-7 text-xs font-semibold text-white outline-none focus:border-brand-400 cursor-pointer shadow-xs"
+                  className="rounded-xl border border-white/20 bg-slate-800/90 py-1.5 pl-8 pr-7 text-xs font-semibold text-white outline-none focus:border-brand-400 cursor-pointer shadow-xs disabled:opacity-75"
                 >
-                  <option value="ALL" className="bg-slate-900 text-white">All Branches (HYD, CHE, MUM)</option>
-                  <option value="HYD" className="bg-slate-900 text-white">Hyderabad Hub (HYD)</option>
-                  <option value="CHE" className="bg-slate-900 text-white">Chennai Hub (CHE)</option>
-                  <option value="MUM" className="bg-slate-900 text-white">Mumbai Hub (MUM)</option>
+                  {!isBranchOnlyMonitor && <option value="ALL" className="bg-slate-900 text-white">All Branches (HYD, CHE, MUM)</option>}
+                  {visibleBranchConfigs.map(b => (
+                    <option key={b.id} value={b.id} className="bg-slate-900 text-white">{b.name} Hub ({b.id})</option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -570,7 +571,7 @@ export function BranchMonitor() {
         {/* 3-Column Card Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {branchAttendanceData.map(branch => {
-            const isMatchSelected = selectedBranch === 'ALL' || selectedBranch === branch.id;
+            const isMatchSelected = effectiveSelectedBranch === 'ALL' || effectiveSelectedBranch === branch.id;
             if (!isMatchSelected) return null;
 
             return (
