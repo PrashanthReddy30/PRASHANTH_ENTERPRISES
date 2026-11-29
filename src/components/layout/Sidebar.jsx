@@ -38,7 +38,7 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
 
   // Detect current portal by route location (Strict Portal Separation)
   const isGlobalAdminRoute = location.pathname.startsWith('/admin');
-  const isHrRoute = location.pathname.startsWith('/hr');
+  const isHrRoute = location.pathname.startsWith('/hr') || location.pathname.startsWith('/finance-hub');
   const isEmployeeRoute = !isGlobalAdminRoute && !isHrRoute;
 
   // =========================================================================

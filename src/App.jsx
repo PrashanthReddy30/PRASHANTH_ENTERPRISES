@@ -34,6 +34,7 @@ import EmployeeOnboardingPortal from './pages/portal/EmployeeOnboardingPortal';
 // Global Admin Module
 import GlobalAdminDashboard from './pages/admin/GlobalAdminDashboard';
 import BranchMonitor from './pages/admin/BranchMonitor';
+import FinancePayrollManagement from './pages/finance/FinancePayrollManagement';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 
 // Root Route Landing Redirect Component (Global Admin strictly lands on /admin/dashboard)
