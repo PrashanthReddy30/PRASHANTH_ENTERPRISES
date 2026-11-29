@@ -416,7 +416,8 @@ export function AuthProvider({ children }) {
       payroll: 'pay', finance: 'pay', pay: 'pay',
       recruitment: 'rec', onboarding: 'rec', hiring: 'rec', rec: 'rec',
       auditLogs: 'aud', audit: 'aud', aud: 'aud',
-      branchMonitor: 'branchMonitor'
+      branchMonitor: 'branchMonitor',
+      searchAccess: 'searchAccess', search: 'searchAccess'
     }[moduleKey];
 
     if (!mapKey) return 'None';
@@ -508,6 +509,7 @@ export function AuthProvider({ children }) {
       rec: recVal,
       aud: audVal,
       branchMonitor: branchMonitorVal,
+      searchAccess: searchAccessVal,
       scope: scopeVal
     },
 
