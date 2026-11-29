@@ -43,6 +43,14 @@ export const firebaseService = {
   processPayroll: (period, year, month, hrId, hrName) => hrmStore.processPayrollRun(period, year, month, hrId, hrName),
   approvePayroll: (runId, approverId, approverName) => hrmStore.approvePayrollRun(runId, approverId, approverName),
 
+  // Finance / Accountant Portal operations
+  importHrPayrollForFinance: (runId, userId, userName) => hrmStore.importHrPayrollForFinance(runId, userId, userName),
+  reviewPayrollAsAccountant: (runId, userId, userName) => hrmStore.reviewPayrollAsAccountant(runId, userId, userName),
+  authorizeAndFinalizePayroll: (runId, approverId, approverName, subRole) => hrmStore.authorizeAndFinalizePayroll(runId, approverId, approverName, subRole),
+  disbursePayrollRun: (runId, actorId, actorName, bankRef) => hrmStore.disbursePayrollRun(runId, actorId, actorName, bankRef),
+  processReimbursementClaim: (claimId, actorId, actorName, action) => hrmStore.processReimbursementClaim(claimId, actorId, actorName, action),
+  updateStatutoryConfig: (cfg, userId, userName) => hrmStore.updateStatutoryConfig(cfg, userId, userName),
+
   // Recruitment operations
   addJob: (jobData) => hrmStore.addJobOpening(jobData),
   updateCandidateStage: (candidateId, stage, hrName) => hrmStore.updateCandidateStage(candidateId, stage, hrName),
