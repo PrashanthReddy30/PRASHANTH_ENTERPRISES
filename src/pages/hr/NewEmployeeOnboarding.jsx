@@ -264,6 +264,23 @@ export function NewEmployeeOnboarding() {
     }
   };
 
+  // Open Send Onboarding Email Modal & immediately persist token record
+  const handleOpenEmailModal = () => {
+    try {
+      const persisted = hrmStore.ensureOnboardingCasePersisted(
+        onboardingCase,
+        currentUser?.name,
+        currentUser?.id
+      );
+      if (persisted) {
+        setOnboardingCase(JSON.parse(JSON.stringify(persisted)));
+      }
+    } catch (err) {
+      console.warn('Could not pre-persist onboarding token:', err);
+    }
+    setShowEmailModal(true);
+  };
+
   // Send Onboarding Email Action
   const handleSendOnboardingEmail = () => {
     setIsSubmitting(true);
@@ -275,21 +292,20 @@ export function NewEmployeeOnboarding() {
         return;
       }
 
-      hrmStore.sendOnboardingInvitation(onboardingCase.id, {
-        recipient,
-        subject: 'Welcome to Prashanth Enterprises – Complete Your Onboarding'
-      }, currentUser.name, currentUser.id);
+      const persisted = hrmStore.ensureOnboardingCasePersisted(
+        onboardingCase,
+        currentUser?.name,
+        currentUser?.id
+      );
 
-      setOnboardingCase(prev => ({
-        ...prev,
-        status: 'Invitation Sent',
-        emailTracking: {
-          sentAt: new Date().toISOString(),
-          sentTo: recipient,
-          emailSubject: 'Welcome to Prashanth Enterprises – Complete Your Onboarding',
-          status: 'Sent'
-        }
-      }));
+      const sentCase = hrmStore.sendOnboardingInvitation(persisted?.id || onboardingCase.id, {
+        recipient,
+        subject: 'Welcome to Prashanth Enterprises – Complete Your Onboarding',
+        status: 'Pending',
+        caseData: persisted || onboardingCase
+      }, currentUser?.name, currentUser?.id);
+
+      setOnboardingCase(JSON.parse(JSON.stringify(sentCase)));
 
       showToast(`Onboarding invitation and secure portal link dispatched to ${recipient}!`);
       setShowEmailModal(false);
@@ -1602,7 +1618,7 @@ export function NewEmployeeOnboarding() {
           </button>
 
           <button
-            onClick={() => setShowEmailModal(true)}
+            onClick={handleOpenEmailModal}
             className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-1.5 transition active:scale-95"
           >
             <Send className="w-4 h-4" />
