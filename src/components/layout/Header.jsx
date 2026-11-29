@@ -31,7 +31,10 @@ export function Header({ toggleMobileSidebar }) {
   const [showProfileDrawer, setShowProfileDrawer] = useState(false);
   const [showNotificationsMenu, setShowNotificationsMenu] = useState(false);
 
-  const isHrPortal = location.pathname.startsWith('/hr') || currentPortal === 'HR';
+  const searchAccess = permissions?.isGlobalAdmin
+    ? 'Full'
+    : (permissions?.roleRow?.searchAccess || 'Basic');
+  const showGlobalSearch = searchAccess !== 'None';
 
   // Unread notifications
   const unreadNotifications = storeData.notifications.filter(n => !n.read);
