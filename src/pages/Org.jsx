@@ -252,57 +252,60 @@ export function Org() {
         </div>
       )}
 
-      {/* Tab 3: Hiring (Refer & Apply) */}
+      {/* Tab 3: Hiring Posts (Read-Only Active Job Openings for All 6 Roles) */}
       {activeTab === 'hiring' && (
         <div className="space-y-4 animate-fade-in">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Current Openings at Prashanth Enterprises</h3>
-                <p className="text-xs text-slate-500">Refer a friend or apply internally for career growth.</p>
+                <p className="text-xs text-slate-500">Active internal hiring posts (read-only). Refer qualified talent to HR.</p>
               </div>
               <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 border border-emerald-200">
-                {jobOpenings.length} Active Positions
+                {activeJobOpenings.length} Open Hiring Posts
               </span>
             </div>
 
-            <div className="mt-4 space-y-3">
-              {jobOpenings.map((job) => (
-                <div key={job.id} className="rounded-xl border border-slate-200 p-4 hover:border-brand-300 transition">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h4 className="text-sm font-bold text-slate-900">{job.title}</h4>
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                          {job.type}
-                        </span>
+            {activeJobOpenings.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-500">
+                No active hiring posts available right now.
+              </div>
+            ) : (
+              <div className="mt-4 space-y-3">
+                {activeJobOpenings.map((job) => (
+                  <div key={job.id} className="rounded-xl border border-slate-200 p-4 hover:border-brand-300 transition">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h4 className="text-sm font-bold text-slate-900">{job.title}</h4>
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                            {job.type || 'Full-Time'}
+                          </span>
+                          <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-bold text-brand-700 border border-brand-200">
+                            {job.vacancies || 1} Open {(job.vacancies || 1) === 1 ? 'Position' : 'Positions'}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-600">
+                          Department: <strong>{job.department}</strong> • Branch: <strong>{job.branch}</strong> • Experience Required: <strong>{job.experience}</strong>
+                        </p>
+                        <p className="text-xs text-slate-500 leading-relaxed">
+                          {job.description || `Join our ${job.department} team at the ${job.branch} hub.`}
+                        </p>
                       </div>
-                      <p className="text-xs text-slate-500 mt-1">
-                        Department: {job.dept} • Experience Required: {job.experience}
-                      </p>
-                      <p className="text-xs font-bold text-emerald-700 mt-1">
-                        🎁 Employee Referral Bonus: {job.referralBonus}
-                      </p>
-                    </div>
 
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => alert(`Referral link generated for ${job.title}. Share with your network!`)}
-                        className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                      >
-                        Refer Candidate
-                      </button>
-                      <button
-                        onClick={() => alert(`Applying internally for ${job.title}`)}
-                        className="rounded-xl bg-brand-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-brand-700"
-                      >
-                        Apply Internally
-                      </button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          onClick={() => alert(`Referral link generated for ${job.title} (${job.branch}). Share with your network!`)}
+                          className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          Refer a Friend
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
