@@ -734,6 +734,202 @@ const initialEnterpriseData = {
     PE009: { basic: 58000, hra: 29000, specialAllowance: 29000, pf: 6960, pt: 200, tds: 7800, gross: 116000, net: 101040 }
   },
 
+  // 9B. Finance-Specific Statutory Config, Payroll Reviews, Journal Entries & Reimbursements
+  statutoryConfig: {
+    effectiveFrom: '2026-04-01',
+    financialYear: 'FY 2026-27',
+    pf: {
+      employeeRate: 0.12,
+      employerEpfRate: 0.0367,
+      employerEpsRate: 0.0833,
+      edliRate: 0.005,
+      adminChargeRate: 0.005,
+      wageCeiling: 15000,
+      applyCeilingByDefault: false
+    },
+    esi: {
+      employeeRate: 0.0075,
+      employerRate: 0.0325,
+      grossWageLimit: 21000
+    },
+    pt: {
+      HYD: { state: 'Telangana', slabAmount: 200, thresholdGross: 15000 },
+      CHE: { state: 'Tamil Nadu', slabAmount: 208, thresholdGross: 21000 },
+      MUM: { state: 'Maharashtra', slabAmount: 200, thresholdGross: 10000 }
+    },
+    tds: {
+      regime: 'New Tax Regime (Sec 115BAC)',
+      standardDeduction: 75000,
+      cessRate: 0.04
+    }
+  },
+
+  financePayrollReviews: {
+    'PR-2026-10': {
+      runId: 'PR-2026-10',
+      period: 'October 2026',
+      importedAt: '2026-10-29T11:00:00+05:30',
+      importedBy: 'Sneha Kulkarni',
+      reviewedByAccountant: 'Sneha Kulkarni',
+      reviewedAt: '2026-10-30T14:30:00+05:30',
+      authorizedByManager: 'Prashanth Reddy',
+      authorizedAt: '2026-10-31T11:00:00+05:30',
+      status: 'Disbursed',
+      isLocked: true,
+      journalId: 'JRN-202610-001',
+      disbursementJournalId: 'JRN-202610-002',
+      disbursedAt: '2026-10-31T17:00:00+05:30',
+      bankBatchRef: 'HDFC-NEFT-20261031-001',
+      paidAmount: 1242600,
+      pendingAmount: 0,
+      failedTransactions: 0,
+      validationChecks: [
+        { id: 'VAL-1', check: 'Bank Account & IFSC Verification', status: 'Passed', count: 0, detail: 'All active employee bank accounts verified.' },
+        { id: 'VAL-2', check: 'Duplicate Payroll Record Scan', status: 'Passed', count: 0, detail: 'Zero duplicate employee entries found.' },
+        { id: 'VAL-3', check: 'Salary Structure & LOP Reconciliation', status: 'Passed', count: 0, detail: 'All CTC structures match approved HR master.' }
+      ]
+    },
+    'PR-2026-11': {
+      runId: 'PR-2026-11',
+      period: 'November 2026',
+      importedAt: '2026-11-28T09:30:00+05:30',
+      importedBy: 'Sneha Kulkarni',
+      reviewedByAccountant: 'Sneha Kulkarni',
+      reviewedAt: '2026-11-28T15:00:00+05:30',
+      authorizedByManager: null,
+      authorizedAt: null,
+      status: 'Accountant Reviewed',
+      isLocked: false,
+      journalId: null,
+      disbursementJournalId: null,
+      disbursedAt: null,
+      bankBatchRef: null,
+      paidAmount: 0,
+      pendingAmount: 1295800,
+      failedTransactions: 0,
+      validationChecks: [
+        { id: 'VAL-1', check: 'Bank Account & IFSC Verification', status: 'Passed', count: 0, detail: 'All active employee bank accounts verified.' },
+        { id: 'VAL-2', check: 'Duplicate Payroll Record Scan', status: 'Passed', count: 0, detail: 'Zero duplicate employee entries found.' },
+        { id: 'VAL-3', check: 'Attendance & LOP Sync Check', status: 'Warning', count: 1, detail: 'Kavitha Sharma (PE004) has approved Sick Leave; LOP = 0 days.' }
+      ]
+    }
+  },
+
+  journalEntries: [
+    {
+      id: 'JRN-202610-001',
+      date: '2026-10-31',
+      period: 'October 2026',
+      reference: 'PR-2026-10',
+      type: 'Payroll Accrual',
+      narration: 'Payroll accrual & statutory liabilities for October 2026 (All Hubs)',
+      createdBy: 'Sneha Kulkarni',
+      approvedBy: 'Prashanth Reddy',
+      totalDebit: 1510200,
+      totalCredit: 1510200,
+      lines: [
+        { account: 'Salary Expense (Gross)', type: 'Debit', amount: 1425000 },
+        { account: 'Employer PF Contribution Expense', type: 'Debit', amount: 85200 },
+        { account: 'Salary Payable (Net)', type: 'Credit', amount: 1242600 },
+        { account: 'Employee PF Payable', type: 'Credit', amount: 85200 },
+        { account: 'Employer PF Payable', type: 'Credit', amount: 85200 },
+        { account: 'Professional Tax Payable', type: 'Credit', amount: 2000 },
+        { account: 'TDS Payable (Sec 192)', type: 'Credit', amount: 95200 }
+      ]
+    },
+    {
+      id: 'JRN-202610-002',
+      date: '2026-10-31',
+      period: 'October 2026',
+      reference: 'HDFC-NEFT-20261031-001',
+      type: 'Salary Disbursement',
+      narration: 'Bank NEFT/IMPS salary disbursement settlement for October 2026',
+      createdBy: 'Prashanth Reddy',
+      approvedBy: 'Prashanth Reddy',
+      totalDebit: 1242600,
+      totalCredit: 1242600,
+      lines: [
+        { account: 'Salary Payable (Net)', type: 'Debit', amount: 1242600 },
+        { account: 'Corporate Bank Account (HDFC-0049281)', type: 'Credit', amount: 1242600 }
+      ]
+    }
+  ],
+
+  reimbursementClaims: [
+    {
+      id: 'CLM-202611-001',
+      employeeId: 'PE001',
+      employeeName: 'Ravi Kumar',
+      department: 'Information Technology',
+      branch: 'Hyderabad',
+      branchId: 'HYD',
+      category: 'Travel Claims',
+      title: 'Client Visit & Cloud Architecture Workshop (Bengaluru)',
+      amount: 14850,
+      submittedDate: '2026-11-14',
+      billAttachment: 'BLR_Flight_Hotel_Invoice_Nov2026.pdf',
+      status: 'Pending',
+      approvedBy: null,
+      approvedAt: null,
+      paymentStatus: 'Unpaid',
+      journalId: null
+    },
+    {
+      id: 'CLM-202611-002',
+      employeeId: 'PE006',
+      employeeName: 'Rohan Patel',
+      department: 'Information Technology',
+      branch: 'Chennai',
+      branchId: 'CHE',
+      category: 'Mobile / Internet Claims',
+      title: 'High-Speed Fiber Broadband & On-Call Roaming (Nov 2026)',
+      amount: 2499,
+      submittedDate: '2026-11-16',
+      billAttachment: 'Airtel_Fiber_Bill_Nov2026.pdf',
+      status: 'Approved',
+      approvedBy: 'Sneha Kulkarni',
+      approvedAt: '2026-11-17T11:20:00+05:30',
+      paymentStatus: 'Paid',
+      journalId: 'JRN-CLM-202611-002'
+    },
+    {
+      id: 'CLM-202611-003',
+      employeeId: 'PE008',
+      employeeName: 'Siddharth Verma',
+      department: 'Plant Operations & Logistics',
+      branch: 'Mumbai',
+      branchId: 'MUM',
+      category: 'Food & Conveyance Claims',
+      title: 'BKC Logistics Vendor Audit Local Conveyance & Meals',
+      amount: 3250,
+      submittedDate: '2026-11-18',
+      billAttachment: 'Uber_Meal_Receipts_MUM.pdf',
+      status: 'Pending',
+      approvedBy: null,
+      approvedAt: null,
+      paymentStatus: 'Unpaid',
+      journalId: null
+    },
+    {
+      id: 'CLM-202611-004',
+      employeeId: 'PE004',
+      employeeName: 'Kavitha Sharma',
+      department: 'Engineering & QA',
+      branch: 'Hyderabad',
+      branchId: 'HYD',
+      category: 'Medical Claims',
+      title: 'Annual Preventive Health Checkup & Diagnostics',
+      amount: 4500,
+      submittedDate: '2026-11-10',
+      billAttachment: 'Apollo_Diagnostics_Receipt.pdf',
+      status: 'Paid',
+      approvedBy: 'Sneha Kulkarni',
+      approvedAt: '2026-11-12T16:15:00+05:30',
+      paymentStatus: 'Paid',
+      journalId: 'JRN-CLM-202611-004'
+    }
+  ],
+
   // 10. Recruitment
   recruitmentJobs: [
     { id: 'JOB-401', title: 'Senior Full-Stack Engineer (React & Node.js)', department: 'Information Technology', branch: 'Hyderabad', branchId: 'HYD', type: 'Full-Time', experience: '4-7 Years', vacancies: 2, applicantsCount: 14, shortlistedCount: 5, status: 'Active' },
