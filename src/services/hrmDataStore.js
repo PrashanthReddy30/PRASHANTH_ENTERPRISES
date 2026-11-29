@@ -3,7 +3,7 @@
 // Implements strict atomic leave transactions, multi-branch partitioning, audit logging, and offline persistence.
 
 import { db, isFirebaseConfigured } from './firebaseConfig.js';
-import { collection, doc, setDoc, onSnapshot } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, query, setDoc, where, onSnapshot } from 'firebase/firestore';
 import { DEFAULT_CELEBRATION_TEMPLATES, generateFallbackSvgPoster } from './celebrationImageGenerator.js';
 import { initCelebrationBackgroundScheduler, runCelebrationScheduler } from './celebrationAutomationEngine.js';
 import { DEFAULT_ONBOARDING_TEMPLATES, calculateSalaryBreakup } from './onboardingService.js';
