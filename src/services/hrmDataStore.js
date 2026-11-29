@@ -2014,6 +2014,9 @@ export class HrmDataEngine {
         try {
           if (snapshot.exists() && Array.isArray(snapshot.data().roles) && snapshot.data().roles.length > 0) {
             this.data.rolePermissions = snapshot.data().roles;
+            if (typeof localStorage !== 'undefined') {
+              try { localStorage.setItem(ROLE_MATRIX_CACHE_KEY, JSON.stringify(snapshot.data().roles)); } catch (e) {}
+            }
             this.saveDataLocallyOnly();
             this.notifySubscribers();
           }
