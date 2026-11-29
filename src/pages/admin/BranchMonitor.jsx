@@ -215,13 +215,13 @@ export function BranchMonitor() {
         lateEmployees
       };
     });
-  }, [storeData.employees, storeData.attendance, storeData.leaveRequests, effectiveDate]);
+  }, [monitorData.employees, monitorData.attendance, monitorData.leaveRequests, effectiveDate, visibleBranchConfigs]);
 
-  // High-Level 4 Company-Wide KPI Totals (Respects selectedBranch filter)
+  // High-Level 4 Company-Wide KPI Totals (Respects effectiveSelectedBranch filter)
   const companyKpis = useMemo(() => {
-    const filteredBranches = selectedBranch === 'ALL' 
+    const filteredBranches = effectiveSelectedBranch === 'ALL' 
       ? branchAttendanceData 
-      : branchAttendanceData.filter(b => b.id === selectedBranch);
+      : branchAttendanceData.filter(b => b.id === effectiveSelectedBranch);
 
     const totalWorkforce = filteredBranches.reduce((acc, b) => acc + b.totalEmployees, 0);
     const totalPresent = filteredBranches.reduce((acc, b) => acc + b.presentCount, 0);
@@ -234,12 +234,12 @@ export function BranchMonitor() {
     let monthlyNet = 0;
     let disbursementDate = activePayrollRun.paymentDate || '30 Nov 2026';
 
-    if (selectedBranch === 'ALL') {
+    if (effectiveSelectedBranch === 'ALL') {
       monthlyGross = activePayrollRun.totalGross || 0;
       monthlyDeductions = activePayrollRun.totalDeductions || 0;
       monthlyNet = activePayrollRun.totalNet || 0;
     } else {
-      const bData = activePayrollRun.branchBreakdown?.[selectedBranch];
+      const bData = activePayrollRun.branchBreakdown?.[effectiveSelectedBranch];
       if (bData) {
         monthlyGross = bData.gross || 0;
         monthlyDeductions = bData.deductions || 0;
