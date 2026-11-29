@@ -60,7 +60,7 @@ const PERSONA_TIERS = [
   {
     tier: 'Finance',
     portal: 'HR',
-    route: '/hr/payroll',
+    route: '/finance-hub/payroll',
     badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
     defaultId: 'PE010',
     description: 'Payroll & Finance Hub'
