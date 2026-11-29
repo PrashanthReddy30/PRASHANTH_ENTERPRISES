@@ -627,32 +627,25 @@ export function AuthProvider({ children }) {
       targetPersona = TEST_PERSONAS['Employee'];
     }
 
-    // Determine target portal and route
+    // Determine target portal and default landing route (/home for all 6 roles)
     const sRole = targetPersona.id === 'PE000' ? 'Global Admin' : (targetPersona.systemRole || targetPersona.roleTier || 'Employee');
     let targetPortal = 'EMPLOYEE';
     let targetRoute = '/home';
 
     if (sRole === 'Employee' || sRole === 'Manager') {
       targetPortal = 'EMPLOYEE';
-      targetRoute = '/home';
     } else if (sRole === 'Branch HR') {
       targetPortal = 'HR';
-      targetRoute = '/hr/dashboard';
     } else if (sRole === 'Central HR' || sRole === 'HR Admin') {
       targetPortal = 'HR';
-      targetRoute = '/hr/dashboard';
     } else if (sRole === 'Finance') {
       targetPortal = 'HR';
-      targetRoute = '/finance-hub/payroll';
     } else if (sRole === 'Global Admin') {
       targetPortal = 'GLOBAL_ADMIN';
-      targetRoute = '/admin/dashboard';
     }
 
-    if (sRole !== 'Global Admin') {
-      if (options.portal) targetPortal = options.portal;
-      if (options.route) targetRoute = options.route;
-    }
+    if (options.portal && sRole !== 'Global Admin') targetPortal = options.portal;
+    if (options.route) targetRoute = options.route;
 
     // 1. Immediately update activePersona state and activeUserId
     setActivePersona(targetPersona);
