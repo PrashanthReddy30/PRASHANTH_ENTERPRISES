@@ -3220,8 +3220,172 @@ export class HrmDataEngine {
     return (this.data.onboardingCases || []).find(c => c.id === caseId || c.candidateId === caseId);
   }
 
+  _mirrorOnboardingTokenToLocalStorage(obCase) {
+    if (typeof localStorage === 'undefined' || !obCase?.token) return;
+    try {
+      const raw = localStorage.getItem(ONBOARDING_TOKEN_STORAGE_KEY);
+      const tokenMap = raw ? JSON.parse(raw) : {};
+      tokenMap[obCase.token] = JSON.parse(JSON.stringify(obCase));
+      localStorage.setItem(ONBOARDING_TOKEN_STORAGE_KEY, JSON.stringify(tokenMap));
+    } catch (e) {
+      console.warn('Failed to mirror onboarding token to localStorage:', e);
+    }
+  }
+
+  _getOnboardingTokenFromLocalStorage(token) {
+    if (typeof localStorage === 'undefined' || !token) return null;
+    try {
+      const raw = localStorage.getItem(ONBOARDING_TOKEN_STORAGE_KEY);
+      if (raw) {
+        const tokenMap = JSON.parse(raw);
+        if (tokenMap[token]) return tokenMap[token];
+      }
+      const unifiedRaw = localStorage.getItem(STORAGE_KEY);
+      if (unifiedRaw) {
+        const unified = JSON.parse(unifiedRaw);
+        const found = (unified?.onboardingCases || []).find(c => c.token === token);
+        if (found) return found;
+      }
+    } catch (e) {
+      console.warn('Failed to read onboarding token from localStorage:', e);
+    }
+    return null;
+  }
+
+  _buildSelectedLetters(obCase) {
+    if (Array.isArray(obCase?.selectedLetters) && obCase.selectedLetters.length > 0) {
+      return obCase.selectedLetters;
+    }
+    const cfg = obCase?.lettersConfig || {};
+    const letters = [];
+    if (cfg.appointmentLetter?.enabled !== false) letters.push('APPOINTMENT_LETTER');
+    if (cfg.nda?.enabled !== false) letters.push('NDA');
+    if (cfg.codeOfConduct?.enabled !== false) letters.push('CODE_OF_CONDUCT');
+    if (cfg.assetAllocation?.enabled !== false) letters.push('ASSET_ALLOCATION');
+    if (cfg.joiningReport?.enabled) letters.push('JOINING_REPORT');
+    if (cfg.serviceBond?.enabled) letters.push('SERVICE_BOND');
+    if (cfg.ipAssignment?.enabled) letters.push('IP_ASSIGNMENT');
+    return letters.length > 0 ? letters : ['APPOINTMENT_LETTER', 'NDA', 'CODE_OF_CONDUCT', 'ASSET_ALLOCATION'];
+  }
+
+  _syncOnboardingRecord(obCase) {
+    if (!obCase) return;
+    this._mirrorOnboardingTokenToLocalStorage(obCase);
+    if (obCase.id) {
+      this.syncDocToFirebase('onboarding_cases', obCase.id, obCase);
+    }
+    if (obCase.token) {
+      const invitePayload = {
+        ...JSON.parse(JSON.stringify(obCase)),
+        token: obCase.token,
+        candidateName: obCase.personal?.fullName || obCase.candidateInfo?.name || 'Candidate',
+        email: obCase.personal?.personalEmail || obCase.candidateInfo?.email || '',
+        selectedLetters: this._buildSelectedLetters(obCase),
+        status: obCase.status || 'Pending',
+        expiresAt: obCase.expiresAt || new Date(Date.now() + 30 * 86400000).toISOString()
+      };
+      this.syncDocToFirebase('onboardingInvites', obCase.token, invitePayload);
+    }
+  }
+
   getOnboardingCaseByToken(token) {
-    return (this.data.onboardingCases || []).find(c => c.token === token);
+    if (!token) return null;
+    const inMemory = (this.data.onboardingCases || []).find(c => c.token === token);
+    if (inMemory) return inMemory;
+    return this._getOnboardingTokenFromLocalStorage(token);
+  }
+
+  async fetchOnboardingCaseByToken(token) {
+    if (!token) return null;
+    let found = this.getOnboardingCaseByToken(token);
+
+    if (!found && isFirebaseConfigured() && db) {
+      try {
+        const inviteSnap = await getDoc(doc(db, 'onboardingInvites', String(token)));
+        if (inviteSnap.exists()) {
+          found = inviteSnap.data();
+        }
+      } catch (err) {
+        console.warn('[Onboarding] Firestore onboardingInvites lookup error:', err);
+      }
+
+      if (!found) {
+        try {
+          const q = query(collection(db, 'onboarding_cases'), where('token', '==', String(token)));
+          const qs = await getDocs(q);
+          if (!qs.empty) {
+            found = qs.docs[0].data();
+          }
+        } catch (err) {
+          console.warn('[Onboarding] Firestore onboarding_cases query error:', err);
+        }
+      }
+    }
+
+    if (!found) return null;
+    if (found.expiresAt && new Date(found.expiresAt).getTime() < Date.now()) {
+      return null;
+    }
+
+    if (!this.data.onboardingCases) this.data.onboardingCases = [];
+    const existingIdx = this.data.onboardingCases.findIndex(c => c.id === found.id || c.token === found.token);
+    if (existingIdx >= 0) {
+      this.data.onboardingCases[existingIdx] = { ...this.data.onboardingCases[existingIdx], ...found };
+    } else {
+      this.data.onboardingCases.unshift(found);
+    }
+    this._mirrorOnboardingTokenToLocalStorage(found);
+    this.saveDataLocallyOnly();
+    return found;
+  }
+
+  ensureOnboardingCasePersisted(caseData, hrUserName = 'HR Admin', hrUserId = 'HR') {
+    if (!caseData) return null;
+    if (!this.data.onboardingCases) this.data.onboardingCases = [];
+
+    const nowIso = new Date().toISOString();
+    const token = caseData.token || `onb-tok-${Date.now().toString(36)}`;
+    const expiresAt = caseData.expiresAt || new Date(Date.now() + 30 * 86400000).toISOString();
+    const candidateName = caseData.personal?.fullName || caseData.candidateInfo?.name || 'Candidate';
+    const email = caseData.personal?.personalEmail || caseData.candidateInfo?.email || '';
+    const selectedLetters = this._buildSelectedLetters(caseData);
+
+    const idx = this.data.onboardingCases.findIndex(c => c.id === caseData.id || (token && c.token === token));
+    const existing = idx >= 0 ? this.data.onboardingCases[idx] : {};
+
+    const persisted = {
+      ...existing,
+      ...caseData,
+      id: caseData.id || existing.id || `ONB-${Date.now()}`,
+      token,
+      candidateName,
+      email,
+      selectedLetters,
+      status: (!caseData.status || caseData.status === 'Draft') ? 'Pending' : caseData.status,
+      expiresAt,
+      updatedAt: nowIso,
+      createdAt: caseData.createdAt || existing.createdAt || nowIso,
+      timeline: Array.isArray(caseData.timeline) && caseData.timeline.length > 0
+        ? caseData.timeline
+        : (Array.isArray(existing.timeline) && existing.timeline.length > 0
+            ? existing.timeline
+            : [{
+                action: 'LINK_GENERATED',
+                by: hrUserName,
+                timestamp: nowIso,
+                note: `Onboarding portal token ${token} persisted and ready for candidate access.`
+              }])
+    };
+
+    if (idx >= 0) {
+      this.data.onboardingCases[idx] = persisted;
+    } else {
+      this.data.onboardingCases.unshift(persisted);
+    }
+
+    this.saveData();
+    this._syncOnboardingRecord(persisted);
+    return persisted;
   }
 
   createOrGetOnboardingCase(candidateId, hrUserName = 'HR Admin', hrUserId = 'HR') {
