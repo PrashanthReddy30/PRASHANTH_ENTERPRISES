@@ -528,8 +528,15 @@ export function AuthProvider({ children }) {
     hasPayrollAccess,
     filterByScope,
 
-    // Specific Flags for Backward-Compatibility
-    canAccessHR: isGlobalAdmin ? true : (isHR || canView('employees') || canView('attendance') || canView('payroll')),
+    // Specific Flags for Backward-Compatibility (100% Matrix-Driven)
+    canAccessHR: isGlobalAdmin ? true : (
+      (canView('employees') && veVal !== 'Self') ||
+      (canView('attendance') && attVal !== 'Self') ||
+      canView('leaves') ||
+      canView('payroll') ||
+      canView('recruitment') ||
+      canView('audit')
+    ),
     canAccessGlobalAdmin: isGlobalAdmin,
     canManageEmployees: canManage('employees'),
     canProcessPayroll: hasPayrollAccess(null, 'process'),

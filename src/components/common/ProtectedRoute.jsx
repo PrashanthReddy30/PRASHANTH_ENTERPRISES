@@ -35,15 +35,16 @@ export function ProtectedRoute({
     isAllowed = permissions.canView('payroll') && permissions.hasPayrollAccess();
   } else if (module === 'recruitment') {
     displayModuleName = 'Hiring & Recruitment Management';
-    const recLevel = permissions.getPermission ? permissions.getPermission(null, 'recruitment') : (permissions.roleRow?.rec || 'None');
-    const hasHrRecruitmentLevel = recLevel === 'Branch' || recLevel === 'Full' || permissions.canManage('recruitment');
-    isAllowed = permissions.canView('recruitment') && hasHrRecruitmentLevel;
+    isAllowed = permissions.canView('recruitment');
   } else if (module === 'audit') {
     displayModuleName = 'Audit Logs & Reports';
     isAllowed = permissions.canView('audit') || permissions.canViewAuditLogs;
+  } else if (module === 'branchMonitor') {
+    displayModuleName = 'Branch Monitor & Financial Oversight';
+    isAllowed = permissions.canView('branchMonitor');
   } else if (module === 'settings') {
     displayModuleName = 'System Settings & RBAC';
-    isAllowed = permissions.canAccessHR || permissions.isGlobalAdmin;
+    isAllowed = permissions.isGlobalAdmin;
   }
 
   if (!isAllowed) {

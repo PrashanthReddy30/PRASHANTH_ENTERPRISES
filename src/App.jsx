@@ -107,7 +107,7 @@ export function App() {
             <Route path="admin">
               <Route index element={<Navigate to="/admin/dashboard" replace />} />
               <Route path="dashboard" element={<GlobalAdminDashboard />} />
-              <Route path="branch-monitor" element={<BranchMonitor />} />
+              <Route path="branch-monitor" element={<ProtectedRoute module="branchMonitor"><BranchMonitor /></ProtectedRoute>} />
             </Route>
 
             {/* 4. Finance / Accountant Portal */}
