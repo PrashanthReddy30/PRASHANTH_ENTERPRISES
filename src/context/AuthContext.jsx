@@ -538,14 +538,41 @@ export function AuthProvider({ children }) {
       scopedAttendance = (storeData.attendance || []).filter(a => a.employeeId === currentUser.id || a.employeeId === currentUser.employeeId);
     }
 
-    // 6. Recruitment / Onboarding
+    // 6. Recruitment / Onboarding (Zero-Trust Scoped)
     let scopedOnboarding = [];
-    if (canView('recruitment')) {
-      if (recVal === 'Branch') {
-        scopedOnboarding = (storeData.onboardingCases || []).filter(o => (o.branch || '').toLowerCase() === userBranchStr);
+    let scopedCandidates = [];
+    let scopedRecruitmentJobs = [];
+
+    const isHrRecruitmentRole = isGlobalAdmin || role === 'Central HR' || role === 'HR Admin' || role === 'Branch HR';
+
+    if (isHrRecruitmentRole && canView('recruitment')) {
+      if (role === 'Branch HR' || recVal === 'Branch') {
+        scopedOnboarding = (storeData.onboardingCases || []).filter(o => (o.branch || o.employment?.branch || '').toLowerCase() === userBranchStr);
+        scopedCandidates = (storeData.candidates || []).filter(c => (c.branch || '').toLowerCase() === userBranchStr);
+        scopedRecruitmentJobs = (storeData.recruitmentJobs || []).filter(j => (j.branch || '').toLowerCase() === userBranchStr);
       } else {
         scopedOnboarding = storeData.onboardingCases || [];
+        scopedCandidates = storeData.candidates || [];
+        scopedRecruitmentJobs = storeData.recruitmentJobs || [];
       }
+    } else {
+      // Non-HR roles (Employee, Manager, Finance): Zero-Trust strip candidates/pipeline & expose ONLY Open job postings (read-only)
+      scopedOnboarding = [];
+      scopedCandidates = [];
+      scopedRecruitmentJobs = (storeData.recruitmentJobs || [])
+        .filter(j => j.status === 'Open')
+        .map(j => ({
+          id: j.id,
+          title: j.title,
+          department: j.department,
+          branch: j.branch,
+          branchId: j.branchId,
+          type: j.type,
+          experience: j.experience,
+          vacancies: j.vacancies,
+          description: j.description,
+          status: j.status
+        }));
     }
 
     // 7. Audit Logs
@@ -568,6 +595,8 @@ export function AuthProvider({ children }) {
       leaveRequests: scopedLeaves,
       attendance: scopedAttendance,
       onboardingCases: scopedOnboarding,
+      candidates: scopedCandidates,
+      recruitmentJobs: scopedRecruitmentJobs,
       auditLogs: scopedAuditLogs
     };
   }, [storeData, isGlobalAdmin, currentUser, role, userBranchStr, veVal, alVal, payVal, recVal, audVal, isFinance]);

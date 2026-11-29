@@ -34,8 +34,10 @@ export function ProtectedRoute({
     displayModuleName = 'Payroll & Finance';
     isAllowed = permissions.canView('payroll') && permissions.hasPayrollAccess();
   } else if (module === 'recruitment') {
-    displayModuleName = 'Recruitment & Onboarding';
-    isAllowed = permissions.canView('recruitment');
+    displayModuleName = 'Hiring & Recruitment Management';
+    const allowedRecruitmentRoles = ['Global Admin', 'Central HR', 'HR Admin', 'Branch HR'];
+    const currentRole = permissions.role || '';
+    isAllowed = allowedRecruitmentRoles.includes(currentRole) && permissions.canView('recruitment');
   } else if (module === 'audit') {
     displayModuleName = 'Audit Logs & Reports';
     isAllowed = permissions.canView('audit') || permissions.canViewAuditLogs;

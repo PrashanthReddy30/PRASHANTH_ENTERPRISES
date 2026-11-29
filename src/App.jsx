@@ -86,6 +86,7 @@ export function App() {
               <Route path="leaves" element={<ProtectedRoute module="leaves"><LeaveManagement /></ProtectedRoute>} />
               <Route path="payroll" element={<ProtectedRoute module="payroll"><PayrollManagement /></ProtectedRoute>} />
               <Route path="recruitment" element={<ProtectedRoute module="recruitment"><RecruitmentManagement /></ProtectedRoute>} />
+              <Route path="hiring" element={<ProtectedRoute module="recruitment"><RecruitmentManagement /></ProtectedRoute>} />
               <Route path="onboarding" element={<ProtectedRoute module="recruitment"><NewEmployeeOnboarding /></ProtectedRoute>} />
               <Route path="onboarding-tracker" element={<ProtectedRoute module="recruitment"><OnboardingTrackingDashboard /></ProtectedRoute>} />
               <Route path="onboarding/documents" element={<ProtectedRoute module="recruitment"><DocumentCollectionPage /></ProtectedRoute>} />
