@@ -44,7 +44,7 @@ const PERSONA_TIERS = [
   {
     tier: 'Branch HR',
     portal: 'HR',
-    route: '/hr/dashboard',
+    route: '/home',
     badgeClass: 'bg-cyan-50 text-cyan-700 border-cyan-200',
     defaultId: 'PE006',
     description: 'Branch-Restricted HR Portal'
@@ -52,7 +52,7 @@ const PERSONA_TIERS = [
   {
     tier: 'Central HR',
     portal: 'HR',
-    route: '/hr/dashboard',
+    route: '/home',
     badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     defaultId: 'PE016',
     description: 'Corporate HR Portal'
@@ -60,7 +60,7 @@ const PERSONA_TIERS = [
   {
     tier: 'Finance',
     portal: 'HR',
-    route: '/finance-hub/payroll',
+    route: '/home',
     badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
     defaultId: 'PE010',
     description: 'Payroll & Finance Hub'
@@ -68,7 +68,7 @@ const PERSONA_TIERS = [
   {
     tier: 'Global Admin',
     portal: 'GLOBAL_ADMIN',
-    route: '/admin/dashboard',
+    route: '/home',
     badgeClass: 'bg-purple-50 text-purple-700 border-purple-200',
     defaultId: 'PE000',
     description: 'Full Global Admin Access'
@@ -158,15 +158,14 @@ export function ProfileDrawer({ isOpen, onClose }) {
     const isGlobalAdminPersona = persona.tier === 'Global Admin' || persona.emp?.id === 'PE000' || persona.emp?.systemRole === 'Global Admin';
     const { targetRoute } = switcher(persona.emp || persona.tier, {
       portal: isGlobalAdminPersona ? 'GLOBAL_ADMIN' : persona.portal,
-      route: isGlobalAdminPersona ? '/admin/dashboard' : persona.route
+      route: '/home'
     });
 
     // 2. Close drawer
     onClose();
 
-    // 3. Immediately navigate to that role's default landing page (Global Admin strictly to /admin/dashboard)
-    const destination = isGlobalAdminPersona ? '/admin/dashboard' : (targetRoute || persona.route || '/home');
-    navigate(destination);
+    // 3. Always land on the shared Employee Home page (/home) for all 6 roles
+    navigate(targetRoute || '/home');
   };
 
   const menuItems = [
