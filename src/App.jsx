@@ -99,6 +99,7 @@ export function App() {
               <Route path="approvals" element={<ProtectedRoute module="leaves" requireApproval={true}><HrApprovals /></ProtectedRoute>} />
               <Route path="celebrations" element={<CelebrationAutomation />} />
               <Route path="reports" element={<ProtectedRoute module="audit"><HrReports /></ProtectedRoute>} />
+              <Route path="audit-logs" element={<ProtectedRoute module="audit"><HrReports /></ProtectedRoute>} />
               <Route path="settings" element={<ProtectedRoute module="settings"><HrSettings /></ProtectedRoute>} />
             </Route>
 
