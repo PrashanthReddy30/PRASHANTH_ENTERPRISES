@@ -104,6 +104,7 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
       { name: 'Home', path: '/home', icon: Home, description: 'Overview & Celebrations', visible: true },
       { name: 'My Profile', path: '/me', icon: UserCheck, description: 'Profile, Attendance & Leave', visible: true },
       { name: 'Inbox', path: '/inbox', icon: Inbox, badge: totalPending, badgeColor: 'bg-rose-500 text-white', description: 'Pending Tasks', visible: true },
+      { name: 'Team', path: '/team', icon: Users, description: 'Live Leave, Calendar & Peers', visible: true },
       { name: 'My Finances', path: '/finance', icon: Wallet, description: 'Personal Salary & Taxes', visible: true },
       { name: 'Organisation', path: '/org', icon: Building2, description: 'Directory & Policies', visible: true },
       // Finance Department Workspace (Matrix-driven or Finance Hub)
