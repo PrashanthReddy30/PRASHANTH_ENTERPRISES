@@ -10,6 +10,7 @@ export function Layout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [showPwaPrompt, setShowPwaPrompt] = useState(false);
+  const [deferredPrompt, setDeferredPrompt] = useState(null);
   const location = useLocation();
 
   // Scroll to top and close mobile menu on route change
@@ -17,6 +18,52 @@ export function Layout() {
     window.scrollTo(0, 0);
     setMobileMenuOpen(false);
   }, [location.pathname]);
+
+  // PWA Install Prompt listener
+  useEffect(() => {
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true;
+
+    if (isStandalone) return;
+
+    const handleBeforeInstallPrompt = (e) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+      if (sessionStorage.getItem('pe_pwa_dismissed') !== '1') {
+        setShowPwaPrompt(true);
+      }
+    };
+
+    const handleAppInstalled = () => {
+      setDeferredPrompt(null);
+      setShowPwaPrompt(false);
+    };
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    window.addEventListener('appinstalled', handleAppInstalled);
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      window.removeEventListener('appinstalled', handleAppInstalled);
+    };
+  }, []);
+
+  const handleInstallClick = async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    try {
+      await deferredPrompt.userChoice;
+    } finally {
+      setDeferredPrompt(null);
+      setShowPwaPrompt(false);
+    }
+  };
+
+  const handleDismissPwa = () => {
+    sessionStorage.setItem('pe_pwa_dismissed', '1');
+    setShowPwaPrompt(false);
+  };
 
   // Online / Offline Intranet monitor
   useEffect(() => {
@@ -52,6 +99,33 @@ export function Layout() {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 min-h-screen">
+        {/* Dismissible PWA Install Banner */}
+        {showPwaPrompt && deferredPrompt && (
+          <div className="bg-blue-700 text-white px-4 py-2 flex items-center justify-between gap-3 text-xs sm:text-sm shadow-sm z-40">
+            <div className="flex items-center gap-2 min-w-0">
+              <Download className="h-4 w-4 shrink-0" />
+              <span className="font-medium truncate">Install Prashanth Enterprises App</span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleInstallClick}
+                className="bg-white text-blue-700 hover:bg-blue-50 font-semibold px-3 py-1 rounded-md text-xs transition-colors cursor-pointer"
+              >
+                Install
+              </button>
+              <button
+                type="button"
+                onClick={handleDismissPwa}
+                aria-label="Dismiss install banner"
+                className="p-1 rounded hover:bg-blue-600 text-white/90 hover:text-white transition-colors cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Top Header */}
         <Header 
           toggleMobileSidebar={() => setMobileMenuOpen(!mobileMenuOpen)}
