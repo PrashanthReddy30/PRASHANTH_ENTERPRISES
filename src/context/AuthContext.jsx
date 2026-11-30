@@ -660,6 +660,37 @@ export function AuthProvider({ children }) {
       }
     }
 
+    // 8. Employee Inter-Branch Transfers (Zero-Trust Scoped)
+    let scopedTransfers = [];
+    const allTransfers = storeData.employeeTransfers || [];
+    if (veVal === 'Full' || meVal === 'Full') {
+      scopedTransfers = allTransfers;
+    } else if (veVal === 'Branch' || meVal === 'Branch') {
+      scopedTransfers = allTransfers.filter(t =>
+        (t.current?.branch || '').toLowerCase() === userBranchStr ||
+        (t.proposed?.branch || '').toLowerCase() === userBranchStr ||
+        t.employeeId === currentUser.id
+      );
+    } else {
+      // Non-HR employees see ONLY their own approved/scheduled/completed transfer (never confidential HR notes or others)
+      scopedTransfers = allTransfers
+        .filter(t => (t.employeeId === currentUser.id || t.employeeCode === currentUser.employeeId) && ['Scheduled', 'Approved', 'Completed', 'Returned to Home Branch'].includes(t.status))
+        .map(t => ({
+          id: t.id,
+          employeeId: t.employeeId,
+          employeeCode: t.employeeCode,
+          employeeName: t.employeeName,
+          transferType: t.transferType,
+          effectiveDate: t.effectiveDate,
+          reportingDate: t.reportingDate,
+          expectedEndDate: t.expectedEndDate,
+          current: t.current,
+          proposed: t.proposed,
+          status: t.status,
+          documents: t.documents
+        }));
+    }
+
     return {
       ...storeData,
       employees: scopedEmployees,
@@ -668,6 +699,7 @@ export function AuthProvider({ children }) {
       leaveRequests: scopedLeaves,
       attendance: scopedAttendance,
       onboardingCases: scopedOnboarding,
+      employeeTransfers: scopedTransfers,
       candidates: scopedCandidates,
       recruitmentJobs: scopedRecruitmentJobs,
       auditLogs: scopedAuditLogs

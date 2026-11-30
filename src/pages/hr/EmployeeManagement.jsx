@@ -203,15 +203,23 @@ export function EmployeeManagement() {
             </p>
           </div>
 
-          {permissions.canManage('employees') && (
+          <div className="flex flex-wrap items-center gap-2">
             <button
-              onClick={() => setShowAddModal(true)}
-              className="flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-700 transition"
+              onClick={() => navigate('/hr/transfers')}
+              className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
             >
-              <UserPlus className="h-4 w-4" />
-              <span>Onboard New Employee</span>
+              <span>Employee Transfers</span>
             </button>
-          )}
+            {permissions.canManage('employees') && (
+              <button
+                onClick={() => setShowAddModal(true)}
+                className="flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-700 transition"
+              >
+                <UserPlus className="h-4 w-4" />
+                <span>Onboard New Employee</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Filter Controls Bar */}

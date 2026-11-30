@@ -223,6 +223,18 @@ service cloud.firestore {
       allow write: if isGlobalAdmin();
     }
 
+    // 9b. Employee Inter-Branch Transfers (Zero-Trust Scoped)
+    match /employee_transfers/{transferId} {
+      allow read: if isGlobalAdmin()
+        || isCentralHR()
+        || (isBranchHR() && (resource.data.current.branch == callerBranch() || resource.data.proposed.branch == callerBranch()))
+        || (isSignedIn() && resource.data.employeeId == request.auth.uid && resource.data.status in ['Approved', 'Scheduled', 'Completed', 'Returned to Home Branch']);
+      allow create, update: if isGlobalAdmin()
+        || isCentralHR()
+        || (isBranchHR() && (request.resource.data.current.branch == callerBranch() || request.resource.data.proposed.branch == callerBranch()));
+      allow delete: if isGlobalAdmin();
+    }
+
     // 10. Regional Hubs & Departments
     match /branches/{branchId} {
       allow read: if isSignedIn();

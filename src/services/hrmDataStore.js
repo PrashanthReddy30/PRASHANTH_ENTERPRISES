@@ -8,6 +8,7 @@ import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { DEFAULT_CELEBRATION_TEMPLATES, generateFallbackSvgPoster } from './celebrationImageGenerator.js';
 import { initCelebrationBackgroundScheduler, runCelebrationScheduler } from './celebrationAutomationEngine.js';
 import { DEFAULT_ONBOARDING_TEMPLATES, calculateSalaryBreakup } from './onboardingService.js';
+import { getBranchMeta, getInterStateStatutoryFlag } from './employeeTransferService.js';
 import { 
   DEFAULT_LEAVE_POLICIES, 
   calculateEmployeeEligibility, 
@@ -1373,7 +1374,10 @@ const initialEnterpriseData = {
     { role: 'Central HR', ve: 'Full', me: 'Full', att: 'Full', al: 'Full', pay: 'Verify', rec: 'Full', aud: 'Full', branchMonitor: 'None', searchAccess: 'Full', scope: 'All Hubs' },
     { role: 'Finance', ve: 'Read', me: 'None', att: 'Read', al: 'None', pay: 'Full Process', rec: 'None', aud: 'Financial', branchMonitor: 'None', searchAccess: 'Basic', scope: 'All Hubs' },
     { role: 'Global Admin', ve: 'Full', me: 'Full', att: 'Full', al: 'Full', pay: 'Full Audit', rec: 'Full', aud: 'Full', branchMonitor: 'Full', searchAccess: 'Full', scope: 'Company-Wide' }
-  ]
+  ],
+
+  // 21. Employee Inter-Branch Transfers (Effective-Dated Organizational History)
+  employeeTransfers: []
 };
 
 export class HrmDataEngine {
@@ -1743,6 +1747,9 @@ export class HrmDataEngine {
           if (!parsed.statutoryConfig) {
             parsed.statutoryConfig = JSON.parse(JSON.stringify(initialEnterpriseData.statutoryConfig));
           }
+          if (!Array.isArray(parsed.employeeTransfers)) {
+            parsed.employeeTransfers = [];
+          }
           if (!parsed.financePayrollReviews) {
             parsed.financePayrollReviews = JSON.parse(JSON.stringify(initialEnterpriseData.financePayrollReviews));
           }
@@ -2027,6 +2034,29 @@ export class HrmDataEngine {
       const unsubRoles = onSnapshot(doc(db, 'system_config', 'role_permissions'), applyRemoteMatrix);
       const unsubRoleMatrix = onSnapshot(doc(db, 'settings', 'roleMatrix'), applyRemoteMatrix);
       this.syncListeners.push(unsubRoles, unsubRoleMatrix);
+
+      // 12. Real-time Employee Transfers Listener
+      const unsubTransfers = onSnapshot(collection(db, 'employee_transfers'), (snapshot) => {
+        try {
+          const remoteTransfers = [];
+          snapshot.forEach(d => remoteTransfers.push(d.data()));
+          if (remoteTransfers.length > 0) {
+            const trfMap = new Map((this.data.employeeTransfers || []).map(t => [t.id, t]));
+            remoteTransfers.forEach(t => trfMap.set(t.id, t));
+            this.data.employeeTransfers = Array.from(trfMap.values()).sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+            this.saveDataLocallyOnly();
+            this.notifySubscribers();
+          }
+        } catch (err) {
+          console.warn('[Firebase Live Sync] Employee transfers listener error:', err);
+        }
+      }, (err) => {
+        console.warn('[Firebase Live Sync] Employee transfers listener error:', err);
+      });
+      this.syncListeners.push(unsubTransfers);
+
+      // Process any due effective-date transfers safely on startup
+      this.processScheduledTransfers();
 
     } catch (error) {
       console.warn('[Firebase Live Sync] Initialization warning:', error);
@@ -4463,6 +4493,484 @@ export class HrmDataEngine {
     this.saveData();
     this.syncDocToFirebase('system_config', 'statutory_rules', this.data.statutoryConfig);
     return this.data.statutoryConfig;
+  }
+
+  // --- 12. Employee Inter-Branch Transfer Management ---
+  getEmployeeTransfers(employeeId = null) {
+    const list = this.data.employeeTransfers || [];
+    if (!employeeId) return list;
+    return list.filter(t => t.employeeId === employeeId || t.employeeCode === employeeId);
+  }
+
+  createEmployeeTransfer(payload, actor = {}) {
+    if (!this.data.employeeTransfers) this.data.employeeTransfers = [];
+    const emp = (this.data.employees || []).find(
+      e => e.id === payload.employeeId || e.employeeId === payload.employeeId
+    );
+    if (!emp) throw new Error('Selected employee not found in workforce directory.');
+
+    const actorId = actor.id || 'HR';
+    const actorName = actor.name || 'HR Admin';
+    const transferType = payload.transferType === 'Temporary' ? 'Temporary' : 'Permanent';
+    const effectiveDate = payload.effectiveDate;
+    const reportingDate = payload.reportingDate || effectiveDate;
+    if (!effectiveDate) throw new Error('Transfer Effective Date is required.');
+    if (reportingDate && reportingDate < effectiveDate) {
+      throw new Error('Transfer Reporting Date cannot be earlier than Effective Date.');
+    }
+    if (transferType === 'Temporary' && payload.expectedEndDate && payload.expectedEndDate < effectiveDate) {
+      throw new Error('Expected End Date for temporary transfer cannot be earlier than Effective Date.');
+    }
+
+    // Prevent duplicate or conflicting active/scheduled transfers for the same employee
+    const conflicting = this.data.employeeTransfers.find(
+      t => t.employeeId === emp.id && ['Pending Approval', 'Changes Requested', 'Approved', 'Scheduled'].includes(t.status)
+    );
+    if (conflicting) {
+      throw new Error(`Employee ${emp.name} already has an active/scheduled transfer (${conflicting.id} - ${conflicting.status}).`);
+    }
+
+    const srcMeta = getBranchMeta(emp.branch || emp.branchId);
+    const dstMeta = getBranchMeta(payload.newBranch || emp.branch);
+
+    const current = {
+      branch: emp.branch || srcMeta.name,
+      branchId: emp.branchId || srcMeta.id,
+      department: emp.department || 'Information Technology',
+      deptCode: emp.deptCode || 'IT',
+      designation: emp.role || 'Employee',
+      reportingManager: emp.managerName || 'Prashanth Reddy',
+      reportingManagerId: emp.managerId || 'PE000',
+      workLocation: emp.workLocation || srcMeta.defaultLocation,
+      shift: emp.shift || 'General Shift (09:00 AM - 06:00 PM)',
+      costCentre: emp.costCentre || srcMeta.costCentre,
+      biometricDevice: emp.biometricDevice || srcMeta.biometricDevice
+    };
+
+    const newMgr = payload.newReportingManagerId
+      ? (this.data.employees || []).find(e => e.id === payload.newReportingManagerId)
+      : null;
+
+    const proposed = {
+      branch: dstMeta.name,
+      branchId: dstMeta.id,
+      department: payload.newDepartment || current.department,
+      deptCode: payload.newDeptCode || current.deptCode,
+      designation: payload.newDesignation || current.designation,
+      reportingManager: newMgr ? newMgr.name : (payload.newReportingManager || current.reportingManager),
+      reportingManagerId: newMgr ? newMgr.id : (payload.newReportingManagerId || current.reportingManagerId),
+      workLocation: payload.newWorkLocation || dstMeta.defaultLocation,
+      shift: payload.newShift || current.shift,
+      costCentre: payload.newCostCentre || dstMeta.costCentre,
+      biometricDevice: dstMeta.biometricDevice,
+      revisedSalary: payload.revisedSalary ? Number(payload.revisedSalary) : null,
+      salaryApproved: Boolean(payload.salaryApproved && payload.revisedSalary)
+    };
+
+    const changedFields = [];
+    if (proposed.branch !== current.branch) changedFields.push('branch');
+    if (proposed.department !== current.department) changedFields.push('department');
+    if (proposed.designation !== current.designation) changedFields.push('designation');
+    if (proposed.reportingManagerId !== current.reportingManagerId) changedFields.push('reportingManager');
+    if (proposed.workLocation !== current.workLocation) changedFields.push('workLocation');
+    if (proposed.shift !== current.shift) changedFields.push('shift');
+    if (proposed.costCentre !== current.costCentre) changedFields.push('costCentre');
+    if (proposed.revisedSalary) changedFields.push('salary');
+
+    if (changedFields.length === 0) {
+      throw new Error('At least one organizational detail (Branch, Department, Designation, Manager, Shift, or Location) must change.');
+    }
+
+    const cfg = {
+      requireCurrentManager: payload.requireCurrentManager !== false,
+      requireDestinationManager: payload.requireDestinationManager !== false,
+      requireHrManager: true,
+      requireAdmin: Boolean(payload.requireAdmin)
+    };
+
+    const approvals = [
+      { stageKey: 'HR_CREATED', label: 'HR Transfer Request', status: 'Approved', approverId: actorId, approverName: actorName, comments: payload.reason || 'Initiated by HR', timestamp: new Date().toISOString() }
+    ];
+    if (cfg.requireCurrentManager) {
+      approvals.push({ stageKey: 'CURRENT_MANAGER', label: 'Current Reporting Manager', status: 'Pending', approverId: current.reportingManagerId, approverName: current.reportingManager, comments: '', timestamp: null });
+    }
+    if (cfg.requireDestinationManager) {
+      approvals.push({ stageKey: 'DEST_MANAGER', label: 'Destination Branch Manager', status: 'Pending', approverId: proposed.reportingManagerId, approverName: proposed.reportingManager, comments: '', timestamp: null });
+    }
+    approvals.push({ stageKey: 'HR_MANAGER', label: 'HR Manager Approval', status: 'Pending', approverId: null, approverName: null, comments: '', timestamp: null });
+    if (cfg.requireAdmin) {
+      approvals.push({ stageKey: 'ADMIN', label: 'Authorized Admin Approval', status: 'Pending', approverId: 'PE000', approverName: 'Prashanth Reddy', comments: '', timestamp: null });
+    }
+
+    const interState = getInterStateStatutoryFlag(current.branch, proposed.branch);
+    const nowIso = new Date().toISOString();
+    const id = `TRF-${Date.now()}`;
+
+    const newTransfer = {
+      id,
+      employeeId: emp.id,
+      employeeCode: emp.employeeId || emp.id,
+      employeeName: emp.name,
+      employeeEmail: emp.email,
+      employeePhone: emp.phone,
+      transferType,
+      reason: payload.reason || 'Operational & Business Requirement',
+      effectiveDate,
+      reportingDate,
+      expectedEndDate: transferType === 'Temporary' ? (payload.expectedEndDate || '') : '',
+      homeBranch: current.branch,
+      homeBranchId: current.branchId,
+      current,
+      proposed,
+      changedFields,
+      approvalConfig: cfg,
+      approvals,
+      status: 'Pending Approval',
+      interStateFlag: interState.isInterState,
+      statutoryNotice: interState.notice,
+      leavePolicyReview: {
+        reviewed: false,
+        fromPolicy: srcMeta.leavePolicy,
+        toPolicy: dstMeta.leavePolicy,
+        note: 'Leave balances preserved; review branch policy differences prior to confirmation.'
+      },
+      documents: {
+        TRANSFER_REQUEST: { generatedAt: nowIso, status: 'Generated' },
+        TRANSFER_APPROVAL: { generatedAt: null, status: 'Pending' },
+        TRANSFER_LETTER: { generatedAt: null, status: 'Pending' },
+        NO_DUES_CERTIFICATE: { generatedAt: null, status: 'Pending' },
+        ASSET_HANDOVER: { generatedAt: null, status: 'Pending' },
+        JOINING_CONFIRMATION: { generatedAt: null, status: 'Pending' }
+      },
+      temporaryState: transferType === 'Temporary' ? {
+        homeBranch: current.branch,
+        homeBranchId: current.branchId,
+        destinationBranch: proposed.branch,
+        destinationBranchId: proposed.branchId,
+        startDate: effectiveDate,
+        expectedEndDate: payload.expectedEndDate || '',
+        extensionHistory: [],
+        returnedAt: null
+      } : null,
+      execution: {
+        executedAt: null,
+        executionAttempts: 0,
+        lastError: null,
+        idempotencyKey: `IDEMP-${id}`,
+        previousLastPunchDate: null
+      },
+      createdBy: actorName,
+      createdById: actorId,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      timeline: [
+        { action: 'TRANSFER_CREATED', by: actorName, timestamp: nowIso, note: `${transferType} transfer requested (${current.branch} -> ${proposed.branch}, Effective: ${effectiveDate}).` }
+      ]
+    };
+
+    this.data.employeeTransfers.unshift(newTransfer);
+    this.logAudit('TRANSFER_CREATED', 'Employee Transfers', actorName, actorId, `Created ${transferType} transfer ${id} for ${emp.name} (${current.branch} -> ${proposed.branch}).`);
+    this.saveData();
+    this.syncDocToFirebase('employee_transfers', id, newTransfer);
+    return newTransfer;
+  }
+
+  reviewTransferStage(transferId, action, comments = '', actor = {}, options = {}) {
+    const trf = (this.data.employeeTransfers || []).find(t => t.id === transferId);
+    if (!trf) throw new Error('Transfer record not found.');
+
+    const actorId = actor.id || 'HR';
+    const actorName = actor.name || 'HR Admin';
+    const actorRole = actor.systemRole || actor.roleTier || 'HR';
+    const nowIso = new Date().toISOString();
+
+    if (action === 'Cancel') {
+      if (trf.status === 'Completed') throw new Error('Completed transfers cannot be cancelled.');
+      trf.status = 'Cancelled';
+      trf.updatedAt = nowIso;
+      trf.timeline.unshift({ action: 'TRANSFER_CANCELLED', by: actorName, timestamp: nowIso, note: comments || 'Transfer cancelled by HR.' });
+      this.logAudit('TRANSFER_CANCELLED', 'Employee Transfers', actorName, actorId, `Cancelled transfer ${trf.id} for ${trf.employeeName}.`);
+      this.saveData();
+      this.syncDocToFirebase('employee_transfers', trf.id, trf);
+      return trf;
+    }
+
+    // Self-approval guard unless explicitly authorized
+    const isSelfCreator = trf.createdById === actorId || trf.employeeId === actorId;
+    if (action === 'Approve' && isSelfCreator && !options.allowSelfApproval && actorRole !== 'Global Admin') {
+      throw new Error('Authorization Policy Violation: Users cannot approve their own transfer requests.');
+    }
+
+    const pendingStage = (trf.approvals || []).find(a => a.status === 'Pending');
+    if (action === 'Reject') {
+      if (pendingStage) {
+        pendingStage.status = 'Rejected';
+        pendingStage.approverId = actorId;
+        pendingStage.approverName = actorName;
+        pendingStage.comments = comments;
+        pendingStage.timestamp = nowIso;
+      }
+      trf.status = 'Rejected';
+      trf.updatedAt = nowIso;
+      trf.timeline.unshift({ action: 'TRANSFER_REJECTED', by: actorName, timestamp: nowIso, note: comments || 'Transfer rejected.' });
+      this.logAudit('TRANSFER_REJECTED', 'Employee Transfers', actorName, actorId, `Rejected transfer ${trf.id} for ${trf.employeeName}.`);
+      this.saveData();
+      this.syncDocToFirebase('employee_transfers', trf.id, trf);
+      return trf;
+    }
+
+    if (action === 'Request Changes') {
+      if (pendingStage) {
+        pendingStage.status = 'Changes Requested';
+        pendingStage.approverId = actorId;
+        pendingStage.approverName = actorName;
+        pendingStage.comments = comments;
+        pendingStage.timestamp = nowIso;
+      }
+      trf.status = 'Changes Requested';
+      trf.updatedAt = nowIso;
+      trf.timeline.unshift({ action: 'TRANSFER_CHANGES_REQUESTED', by: actorName, timestamp: nowIso, note: comments || 'Changes requested.' });
+      this.logAudit('TRANSFER_CHANGES_REQUESTED', 'Employee Transfers', actorName, actorId, `Requested changes on transfer ${trf.id}.`);
+      this.saveData();
+      this.syncDocToFirebase('employee_transfers', trf.id, trf);
+      return trf;
+    }
+
+    if (action === 'Approve') {
+      if (options.approveAllRemaining) {
+        (trf.approvals || []).forEach(a => {
+          if (a.status === 'Pending' || a.status === 'Changes Requested') {
+            a.status = 'Approved';
+            a.approverId = actorId;
+            a.approverName = actorName;
+            a.comments = comments || 'Approved';
+            a.timestamp = nowIso;
+          }
+        });
+      } else if (pendingStage) {
+        pendingStage.status = 'Approved';
+        pendingStage.approverId = actorId;
+        pendingStage.approverName = actorName;
+        pendingStage.comments = comments || 'Approved';
+        pendingStage.timestamp = nowIso;
+      }
+
+      const stillPending = (trf.approvals || []).some(a => a.status === 'Pending' || a.status === 'Changes Requested');
+      if (!stillPending) {
+        trf.status = 'Scheduled';
+        trf.documents.TRANSFER_APPROVAL = { generatedAt: nowIso, status: 'Approved' };
+        trf.documents.TRANSFER_LETTER = { generatedAt: nowIso, status: 'Ready' };
+        trf.documents.NO_DUES_CERTIFICATE = { generatedAt: nowIso, status: 'Ready' };
+        trf.documents.ASSET_HANDOVER = { generatedAt: nowIso, status: 'Ready' };
+
+        // Employee-safe Transfer Announcement Notification (no confidential HR approval notes)
+        this.data.notifications.unshift({
+          id: `NOTIF-TRF-${Date.now()}`,
+          title: 'Branch Transfer Approved',
+          message: `Transfer Announcement: ${trf.employeeName} — New Branch: ${trf.proposed.branch}, Department: ${trf.proposed.department}, Manager: ${trf.proposed.reportingManager}, Reporting Date: ${trf.reportingDate}.`,
+          type: 'TRANSFER_ANNOUNCEMENT',
+          employeeId: trf.employeeId,
+          transferId: trf.id,
+          read: false,
+          createdAt: nowIso
+        });
+
+        this.logAudit('TRANSFER_APPROVED', 'Employee Transfers', actorName, actorId, `All approval stages completed for transfer ${trf.id} (${trf.employeeName}).`);
+        const todayStr = options.asOfDate || new Date().toISOString().split('T')[0];
+        if (trf.effectiveDate <= todayStr) {
+          this.saveData();
+          return this.executeTransferRecord(trf.id, actor, todayStr);
+        }
+      } else {
+        trf.status = 'Pending Approval';
+        trf.timeline.unshift({ action: 'STAGE_APPROVED', by: actorName, timestamp: nowIso, note: `Approved stage: ${pendingStage?.label}.` });
+      }
+      trf.updatedAt = nowIso;
+      this.saveData();
+      this.syncDocToFirebase('employee_transfers', trf.id, trf);
+    }
+    return trf;
+  }
+
+  executeTransferRecord(transferId, actor = { id: 'SCHEDULER', name: 'Effective-Date Job Processor' }, asOfDate = null, options = {}) {
+    const trf = (this.data.employeeTransfers || []).find(t => t.id === transferId);
+    if (!trf) throw new Error('Transfer record not found.');
+    // Idempotency guard: never execute twice
+    if (trf.status === 'Completed' || trf.execution?.executedAt) {
+      return trf;
+    }
+
+    const todayStr = asOfDate || new Date().toISOString().split('T')[0];
+    if (trf.effectiveDate > todayStr) {
+      return trf; // Do NOT mutate employee records before effectiveDate
+    }
+
+    const nowIso = new Date().toISOString();
+    trf.execution = trf.execution || { executionAttempts: 0 };
+    trf.execution.executionAttempts = (trf.execution.executionAttempts || 0) + 1;
+
+    try {
+      if (options.simulateFailure) {
+        throw new Error('Simulated backend scheduler transient failure');
+      }
+
+      const emp = (this.data.employees || []).find(e => e.id === trf.employeeId || e.employeeId === trf.employeeCode);
+      if (!emp) throw new Error(`Target employee ${trf.employeeId} not found.`);
+
+      // Record last working/punch date at old branch without deleting any attendance history
+      const prevAtt = (this.data.attendance || [])
+        .filter(a => a.employeeId === emp.id || a.employeeId === emp.employeeId)
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      trf.execution.previousLastPunchDate = prevAtt[0]?.date || null;
+
+      // Update ONLY approved organizational assignment fields (retain same id, employeeId, joiningDate!)
+      emp.branch = trf.proposed.branch;
+      emp.branchId = trf.proposed.branchId;
+      if (trf.changedFields.includes('department')) {
+        emp.department = trf.proposed.department;
+        emp.deptCode = trf.proposed.deptCode;
+      }
+      if (trf.changedFields.includes('designation')) {
+        emp.role = trf.proposed.designation;
+      }
+      if (trf.changedFields.includes('reportingManager')) {
+        emp.managerId = trf.proposed.reportingManagerId;
+        emp.managerName = trf.proposed.reportingManager;
+      }
+      if (trf.changedFields.includes('workLocation')) {
+        emp.workLocation = trf.proposed.workLocation;
+      }
+      if (trf.changedFields.includes('shift')) {
+        emp.shift = trf.proposed.shift;
+      }
+      if (trf.changedFields.includes('costCentre')) {
+        emp.costCentre = trf.proposed.costCentre;
+      }
+      emp.biometricDevice = trf.proposed.biometricDevice;
+      emp.attendanceDeviceVerified = false; // Pending verification at new hub
+
+      // Apply approved salary change ONLY if separately approved
+      if (trf.proposed.salaryApproved && trf.proposed.revisedSalary > 0) {
+        if (!this.data.salaryStructures) this.data.salaryStructures = {};
+        const curSal = this.data.salaryStructures[emp.id] || {};
+        const newGross = Math.round(trf.proposed.revisedSalary / 12);
+        const basic = Math.round(newGross * 0.5);
+        const hra = Math.round(newGross * 0.25);
+        const special = Math.max(0, newGross - basic - hra);
+        this.data.salaryStructures[emp.id] = {
+          ...curSal,
+          annualCtc: trf.proposed.revisedSalary,
+          basic,
+          hra,
+          specialAllowance: special,
+          gross: newGross,
+          pf: curSal.pf || Math.round(Math.min(basic, 15000) * 0.12),
+          pt: curSal.pt || 200,
+          tds: curSal.tds || Math.round(newGross * 0.05),
+          net: Math.max(0, newGross - (curSal.pf || 1800) - (curSal.pt || 200) - (curSal.tds || Math.round(newGross * 0.05)))
+        };
+      }
+
+      trf.status = 'Completed';
+      trf.execution.executedAt = nowIso;
+      trf.execution.lastError = null;
+      trf.documents.JOINING_CONFIRMATION = { generatedAt: nowIso, status: 'Generated' };
+      trf.updatedAt = nowIso;
+      trf.timeline.unshift({
+        action: 'TRANSFER_EXECUTED',
+        by: actor.name || 'Scheduler',
+        timestamp: nowIso,
+        note: `Effective-date transfer executed: ${trf.current.branch} -> ${trf.proposed.branch}. All historical attendance, leave, and payroll records preserved.`
+      });
+
+      this.logAudit('TRANSFER_EXECUTED', 'Employee Transfers', actor.name || 'Scheduler', actor.id || 'SCHEDULER', `Executed transfer ${trf.id} for ${emp.name} (${emp.employeeId || emp.id}).`);
+      this.saveData();
+      this.syncDocToFirebase('employees', emp.id, emp);
+      this.syncDocToFirebase('employee_transfers', trf.id, trf);
+      return trf;
+    } catch (err) {
+      trf.status = 'Failed';
+      trf.execution.lastError = err.message;
+      trf.updatedAt = nowIso;
+      trf.timeline.unshift({ action: 'TRANSFER_EXECUTION_FAILED', by: actor.name || 'Scheduler', timestamp: nowIso, note: err.message });
+      this.logAudit('TRANSFER_FAILED', 'Employee Transfers', actor.name || 'Scheduler', actor.id || 'SCHEDULER', `Transfer ${trf.id} failed: ${err.message}`);
+      this.saveData();
+      this.syncDocToFirebase('employee_transfers', trf.id, trf);
+      return trf;
+    }
+  }
+
+  processScheduledTransfers(asOfDate = null, options = {}) {
+    const todayStr = asOfDate || new Date().toISOString().split('T')[0];
+    const results = [];
+    (this.data.employeeTransfers || []).forEach(trf => {
+      if ((trf.status === 'Scheduled' || trf.status === 'Approved') && trf.effectiveDate <= todayStr && !trf.execution?.executedAt) {
+        const res = this.executeTransferRecord(
+          trf.id,
+          { id: 'SCHEDULER', name: 'Effective-Date Job Processor' },
+          todayStr,
+          { simulateFailure: options.simulateFailureForId === trf.id }
+        );
+        results.push(res);
+      }
+    });
+    return results;
+  }
+
+  retryFailedTransfer(transferId, actor = { id: 'HR', name: 'HR Admin' }, asOfDate = null) {
+    const trf = (this.data.employeeTransfers || []).find(t => t.id === transferId);
+    if (!trf) throw new Error('Transfer record not found.');
+    if (trf.status !== 'Failed') throw new Error('Only failed transfers can be retried.');
+    trf.status = 'Scheduled';
+    return this.executeTransferRecord(transferId, actor, asOfDate);
+  }
+
+  extendTemporaryTransfer(transferId, newExpectedEndDate, hrApproved = false, actor = {}) {
+    const trf = (this.data.employeeTransfers || []).find(t => t.id === transferId);
+    if (!trf) throw new Error('Transfer record not found.');
+    if (trf.transferType !== 'Temporary') throw new Error('Only temporary transfers can be extended.');
+    if (!hrApproved) throw new Error('HR approval is required before extending a temporary transfer.');
+    const nowIso = new Date().toISOString();
+    trf.expectedEndDate = newExpectedEndDate;
+    if (trf.temporaryState) {
+      trf.temporaryState.expectedEndDate = newExpectedEndDate;
+      trf.temporaryState.extensionHistory.push({ newExpectedEndDate, approvedBy: actor.name || 'HR Admin', timestamp: nowIso });
+    }
+    trf.updatedAt = nowIso;
+    trf.timeline.unshift({ action: 'TEMPORARY_TRANSFER_EXTENDED', by: actor.name || 'HR Admin', timestamp: nowIso, note: `Extended temporary transfer until ${newExpectedEndDate}.` });
+    this.logAudit('TRANSFER_EXTENDED', 'Employee Transfers', actor.name || 'HR Admin', actor.id || 'HR', `Extended temporary transfer ${trf.id} to ${newExpectedEndDate}.`);
+    this.saveData();
+    this.syncDocToFirebase('employee_transfers', trf.id, trf);
+    return trf;
+  }
+
+  returnTemporaryTransferToHome(transferId, returnDate, hrApproved = false, actor = {}) {
+    const trf = (this.data.employeeTransfers || []).find(t => t.id === transferId);
+    if (!trf) throw new Error('Transfer record not found.');
+    if (trf.transferType !== 'Temporary') throw new Error('Only temporary transfers can return to home branch.');
+    if (!hrApproved) throw new Error('HR approval is required before returning to home branch.');
+
+    const emp = (this.data.employees || []).find(e => e.id === trf.employeeId);
+    const homeMeta = getBranchMeta(trf.homeBranch || trf.current.branch);
+    const nowIso = new Date().toISOString();
+    if (emp) {
+      emp.branch = homeMeta.name;
+      emp.branchId = homeMeta.id;
+      emp.workLocation = homeMeta.defaultLocation;
+      emp.costCentre = homeMeta.costCentre;
+      emp.biometricDevice = homeMeta.biometricDevice;
+      this.syncDocToFirebase('employees', emp.id, emp);
+    }
+    trf.status = 'Returned to Home Branch';
+    if (trf.temporaryState) {
+      trf.temporaryState.returnedAt = returnDate || nowIso.split('T')[0];
+    }
+    trf.updatedAt = nowIso;
+    trf.timeline.unshift({ action: 'RETURNED_TO_HOME_BRANCH', by: actor.name || 'HR Admin', timestamp: nowIso, note: `Employee returned to home branch ${homeMeta.name} (${returnDate || nowIso.split('T')[0]}).` });
+    this.logAudit('TRANSFER_RETURNED_HOME', 'Employee Transfers', actor.name || 'HR Admin', actor.id || 'HR', `Returned ${trf.employeeName} to home branch ${homeMeta.name}.`);
+    this.saveData();
+    this.syncDocToFirebase('employee_transfers', trf.id, trf);
+    return trf;
   }
 }
 

@@ -18,7 +18,8 @@ import {
   CheckSquare,
   Wallet,
   Activity,
-  X
+  X,
+  ArrowLeftRight
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -76,6 +77,7 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
       { name: 'My Profile', path: '/me', icon: UserCheck, description: 'Personal Profile & Leave' },
       { name: 'HR Dashboard', path: '/hr/dashboard', icon: Briefcase, description: 'HR Operations Overview' },
       { name: 'Employees', path: '/hr/employees', icon: Users, description: 'All Branches' },
+      { name: 'Employee Transfers', path: '/hr/transfers', icon: ArrowLeftRight, description: 'Inter-Branch Mobility' },
       { name: 'Attendance', path: '/hr/attendance', icon: Clock, description: 'Multi-Hub Biometric' },
       { name: 'Leaves', path: '/hr/leaves', icon: Calendar, badge: pendingLeaves, badgeColor: 'bg-amber-500 text-white', description: 'Approvals & Ledger' },
       { name: 'Payroll', path: '/hr/payroll', icon: DollarSign, description: 'Financial Overview' },
@@ -109,6 +111,7 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
       { name: 'Branch Monitor', path: '/admin/branch-monitor', icon: Activity, description: 'Multi-Hub Oversight', visible: permissions?.canView('branchMonitor') },
       { name: 'HR Dashboard', path: '/hr/dashboard', icon: LayoutDashboard, description: 'Command Center', visible: permissions?.canAccessHR },
       { name: 'Employees', path: '/hr/employees', icon: Users, description: 'Directory & Lifecycle', visible: permissions?.canView('employees') && vePerm !== 'Self' },
+      { name: 'Employee Transfers', path: '/hr/transfers', icon: ArrowLeftRight, description: 'Inter-Branch Mobility', visible: permissions?.canView('employees') && vePerm !== 'Self' },
       { name: 'Attendance', path: '/hr/attendance', icon: Clock, description: 'Live Biometric Console', visible: permissions?.canView('attendance') && attPerm !== 'Self' },
       { name: 'Leaves', path: '/hr/leaves', icon: Calendar, badge: pendingLeaves, badgeColor: 'bg-amber-500 text-white', description: 'Approvals & Ledger', visible: permissions?.canView('leaves') },
       { name: 'Onboarding Management', path: '/hr/onboarding-tracker', icon: UserCheck, badge: pendingOnboarding, badgeColor: 'bg-emerald-500 text-white', description: 'Lifecycle & Joining', children: onboardingSubItems, visible: permissions?.canView('recruitment') },

@@ -18,6 +18,7 @@ import MyFinances from './pages/MyFinances';
 import HrDashboard from './pages/hr/HrDashboard';
 import EmployeeManagement from './pages/hr/EmployeeManagement';
 import EmployeeProfilePage from './pages/hr/EmployeeProfilePage';
+import EmployeeTransfers from './pages/hr/EmployeeTransfers';
 import AttendanceManagement from './pages/hr/AttendanceManagement';
 import LeaveManagement from './pages/hr/LeaveManagement';
 import PayrollManagement from './pages/hr/PayrollManagement';
@@ -82,6 +83,7 @@ export function App() {
               <Route path="dashboard" element={<HrDashboard />} />
               <Route path="employees" element={<ProtectedRoute module="employees"><EmployeeManagement /></ProtectedRoute>} />
               <Route path="employees/:employeeId/profile" element={<ProtectedRoute module="employees"><EmployeeProfilePage /></ProtectedRoute>} />
+              <Route path="transfers" element={<ProtectedRoute module="employees"><EmployeeTransfers /></ProtectedRoute>} />
               <Route path="attendance" element={<ProtectedRoute module="attendance"><AttendanceManagement /></ProtectedRoute>} />
               <Route path="leaves" element={<ProtectedRoute module="leaves"><LeaveManagement /></ProtectedRoute>} />
               <Route path="payroll" element={<ProtectedRoute module="payroll"><PayrollManagement /></ProtectedRoute>} />

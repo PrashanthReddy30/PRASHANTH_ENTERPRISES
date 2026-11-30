@@ -33,10 +33,17 @@ import {
   TrendingUp,
   UserCheck,
   Fingerprint,
+  ArrowLeftRight,
   CreditCard,
   UserCog,
   LayoutDashboard
 } from 'lucide-react';
+import {
+  TRANSFER_STATUS_STYLES,
+  TRANSFER_DOCUMENT_TYPES,
+  buildTransferDocumentText,
+  downloadTransferDocumentPrintView
+} from '../../services/employeeTransferService';
 import { useAuth } from '../../context/AuthContext';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getVerifiedEmployeeLedger } from '../../services/leaveCalculationService.js';
@@ -209,7 +216,8 @@ export function Employee360Profile({ employeeId: propEmployeeId, onBack: propOnB
     { id: 'manager', label: '11. Reporting Manager', icon: Network },
     { id: 'documents', label: '12. Employee Documents', icon: FileText, protected: true },
     { id: 'performance', label: '13. Performance & Career', icon: Award },
-    { id: 'timeline', label: '14. Activity Timeline', icon: Activity }
+    { id: 'transfers', label: '14. Transfer History', icon: ArrowLeftRight },
+    { id: 'timeline', label: '15. Activity Timeline', icon: Activity }
   ];
 
   // Actions
@@ -1509,7 +1517,55 @@ export function Employee360Profile({ employeeId: propEmployeeId, onBack: propOnB
         </div>
       )}
 
-      {/* TAB 14: ACTIVITY TIMELINE */}
+      {/* TAB 14: TRANSFER HISTORY */}
+      {activeTab === 'transfers' && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-5">
+          <div className="border-b border-slate-100 pb-3">
+            <h3 className="text-base font-bold text-slate-900">Inter-Branch Transfer History & Audit Trail</h3>
+            <p className="text-xs text-slate-500">Complete effective-dated record of branch mobility, approvals, and transfer documents.</p>
+          </div>
+          {((storeData.employeeTransfers || []).filter(t => t.employeeId === employee.id || t.employeeCode === employee.employeeId)).length === 0 ? (
+            <p className="text-xs text-slate-400 py-8 text-center">No inter-branch transfers recorded for {employee.name}.</p>
+          ) : (
+            <div className="space-y-4">
+              {(storeData.employeeTransfers || [])
+                .filter(t => t.employeeId === employee.id || t.employeeCode === employee.employeeId)
+                .map(trf => (
+                  <div key={trf.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="font-bold text-slate-900">
+                        {trf.current?.branch} &rarr; {trf.proposed?.branch} ({trf.transferType}) • Effective: {trf.effectiveDate}
+                      </div>
+                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${TRANSFER_STATUS_STYLES[trf.status] || 'bg-slate-100 text-slate-700'}`}>
+                        {trf.status}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-[11px] text-slate-700">
+                      <div><strong>Reason:</strong> {trf.reason}</div>
+                      <div><strong>Previous Manager:</strong> {trf.current?.reportingManager}</div>
+                      <div><strong>New Manager:</strong> {trf.proposed?.reportingManager}</div>
+                      <div><strong>Created By:</strong> {trf.createdBy}</div>
+                      <div><strong>Approved By:</strong> {(trf.approvals || []).filter(a => a.status === 'Approved' && a.stageKey !== 'HR_CREATED').map(a => a.approverName).filter(Boolean).join(', ') || 'Pending'}</div>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-200">
+                      {TRANSFER_DOCUMENT_TYPES.map(d => (
+                        <button
+                          key={d.key}
+                          onClick={() => downloadTransferDocumentPrintView(d.title, buildTransferDocumentText(d.key, trf), trf)}
+                          className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-brand-50 text-[11px] font-semibold text-brand-700"
+                        >
+                          {d.title}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 15: ACTIVITY TIMELINE */}
       {activeTab === 'timeline' && (
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-5">
           <div className="border-b border-slate-100 pb-3">

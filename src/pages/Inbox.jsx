@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { currentUser } from '../data/mockData';
 import { useAuth } from '../context/AuthContext';
+import { buildTransferDocumentText, downloadTransferDocumentPrintView } from '../services/employeeTransferService';
 
 // 1. Personal Tasks for normal employees (Only visible when userRole === 'Employee')
 const initialPersonalTasks = [
@@ -271,6 +272,34 @@ export function Inbox() {
           <span>{toastMessage}</span>
         </div>
       )}
+
+      {/* Employee Transfer Announcement Banner (Strictly own approved transfers, no confidential HR notes) */}
+      {(storeData.employeeTransfers || [])
+        .filter(t => (t.employeeId === (authUser?.id || currentUser.id) || t.employeeCode === (authUser?.employeeId || currentUser.employeeId)) && ['Approved', 'Scheduled', 'Completed', 'Returned to Home Branch'].includes(t.status))
+        .map(trf => (
+          <div key={trf.id} className="rounded-2xl border border-brand-200 bg-brand-50/70 p-4 sm:p-5 shadow-xs space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-brand-700">Transfer Announcement</span>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Approved {trf.transferType} Transfer: {trf.current?.branch} &rarr; {trf.proposed?.branch}
+                </h3>
+              </div>
+              <button
+                onClick={() => downloadTransferDocumentPrintView('Branch Transfer Letter', buildTransferDocumentText('TRANSFER_LETTER', trf), trf)}
+                className="px-3.5 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-xs"
+              >
+                Download Transfer Letter
+              </button>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs text-slate-700">
+              <div><span className="text-[10px] text-slate-500 block">New Branch</span><strong>{trf.proposed?.branch}</strong></div>
+              <div><span className="text-[10px] text-slate-500 block">New Department</span><strong>{trf.proposed?.department}</strong></div>
+              <div><span className="text-[10px] text-slate-500 block">New Reporting Manager</span><strong>{trf.proposed?.reportingManager}</strong></div>
+              <div><span className="text-[10px] text-slate-500 block">Reporting Date</span><strong>{trf.reportingDate}</strong></div>
+            </div>
+          </div>
+        ))}
 
       {/* Top Header Card with Context */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
