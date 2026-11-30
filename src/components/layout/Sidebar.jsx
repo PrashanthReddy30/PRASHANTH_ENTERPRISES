@@ -75,6 +75,7 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
       { name: 'Branch Monitor', path: '/admin/branch-monitor', icon: Activity, description: 'Live Office & Financial Oversight' },
       { name: 'Home', path: '/home', icon: Home, description: 'Personal Overview' },
       { name: 'My Profile', path: '/me', icon: UserCheck, description: 'Personal Profile & Leave' },
+      { name: 'Team', path: '/team', icon: Users, description: 'Live Leave, Calendar & Peers' },
       { name: 'HR Dashboard', path: '/hr/dashboard', icon: Briefcase, description: 'HR Operations Overview' },
       { name: 'Employees', path: '/hr/employees', icon: Users, description: 'All Branches' },
       { name: 'Employee Transfers', path: '/hr/transfers', icon: ArrowLeftRight, description: 'Inter-Branch Mobility' },
