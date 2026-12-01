@@ -2,24 +2,25 @@ import React, { useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Home,
-  UserCheck,
+  User,
   Inbox,
   Users,
+  Wallet,
   Building2,
   ChevronRight,
   ChevronDown,
   LayoutDashboard,
-  Calendar,
+  Contact,
+  ArrowLeftRight,
   Clock,
-  DollarSign,
+  CalendarCheck,
+  IndianRupee,
+  Landmark,
   Briefcase,
-  FileText,
-  Sliders,
-  CheckSquare,
-  Wallet,
-  Activity,
-  X,
-  ArrowLeftRight
+  FileSearch,
+  Globe,
+  SlidersHorizontal,
+  X
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -60,67 +61,117 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
   const isEmployeeRoute = !isGlobalAdminRoute && !isHrRoute;
 
   // =========================================================================
-  // 1. DYNAMIC NAVIGATION ITEMS (Strictly Portal Separated - Zero Duplication)
+  // 1. UNIFIED NAVIGATION LIST (Universal ESS Top + Matrix-Driven Below, No Divider)
+  // Every icon is 100% unique across all 6 roles.
   // =========================================================================
-  let navItems = [];
-  let sectionTitle = '';
+  const isGlobalAdmin = Boolean(permissions?.isGlobalAdmin);
+  const vePerm = permissions?.getPermission?.(currentUser, 'viewEmployees') || 'Self';
+  const attPerm = permissions?.getPermission?.(currentUser, 'attendance') || 'Self';
+  const hasFinancePortal = permissions?.hasPayrollAccess?.(null, 'process') || roleTier === 'Finance';
 
-  if (permissions?.isGlobalAdmin) {
-    // -----------------------------------------------------------------------
-    // A. GLOBAL ADMIN PORTAL: Full Governance + Role Matrix Lock
-    // -----------------------------------------------------------------------
-    sectionTitle = 'Global Admin Governance';
-    navItems = [
-      { name: 'Global Admin Dashboard', path: '/admin/dashboard', icon: LayoutDashboard, description: 'Executive HUD' },
-      { name: 'Branch Monitor', path: '/admin/branch-monitor', icon: Activity, description: 'Live Office & Financial Oversight' },
-      { name: 'Home', path: '/home', icon: Home, description: 'Personal Overview' },
-      { name: 'My Profile', path: '/me', icon: UserCheck, description: 'Personal Profile & Leave' },
-      { name: 'Team', path: '/team', icon: Users, description: 'Live Leave, Calendar & Peers' },
-      { name: 'HR Dashboard', path: '/hr/dashboard', icon: Briefcase, description: 'HR Operations Overview' },
-      { name: 'Employees', path: '/hr/employees', icon: Users, description: 'All Branches' },
-      { name: 'Employee Transfers', path: '/hr/transfers', icon: ArrowLeftRight, description: 'Inter-Branch Mobility' },
-      { name: 'Attendance', path: '/hr/attendance', icon: Clock, description: 'Multi-Hub Biometric' },
-      { name: 'Leaves', path: '/hr/leaves', icon: Calendar, badge: pendingLeaves, badgeColor: 'bg-amber-500 text-white', description: 'Approvals & Ledger' },
-      { name: 'Payroll', path: '/hr/payroll', icon: DollarSign, description: 'Financial Overview' },
-      { name: 'Onboarding Management', path: '/hr/onboarding-tracker', icon: UserCheck, badge: pendingOnboarding, badgeColor: 'bg-emerald-500 text-white', description: 'Lifecycle & Joining', children: onboardingSubItems },
-      { name: 'Audit Logs', path: '/hr/audit-logs', icon: FileText, description: 'Executive Audit Logs' },
-      { name: 'Role Matrix & Settings', path: '/hr/settings', icon: Sliders, description: 'System Governance & RBAC' }
-    ];
-  } else {
-    // -----------------------------------------------------------------------
-    // B. 100% PURE MATRIX-DRIVEN NAVIGATION FOR ALL NON-ADMIN ROLES
-    // Every HR/Finance/Governance module is dynamically controlled by the live Matrix!
-    // -----------------------------------------------------------------------
-    const vePerm = permissions?.getPermission?.(currentUser, 'viewEmployees') || 'Self';
-    const attPerm = permissions?.getPermission?.(currentUser, 'attendance') || 'Self';
-    const hasFinancePortal = permissions?.hasPayrollAccess?.(null, 'process') || roleTier === 'Finance';
-
-    sectionTitle = permissions?.canAccessHR
+  const sectionTitle = isGlobalAdmin
+    ? 'Global Admin & ESS'
+    : permissions?.canAccessHR
       ? `${roleTier} (${permissions?.getBranchScope?.() || 'Matrix'})`
-      : 'Employee Self-Service';
+      : 'Navigation';
 
-    navItems = [
-      // Common Personal ESS Sections
-      { name: 'Home', path: '/home', icon: Home, description: 'Overview & Celebrations', visible: true },
-      { name: 'My Profile', path: '/me', icon: UserCheck, description: 'Profile, Attendance & Leave', visible: true },
-      { name: 'Inbox', path: '/inbox', icon: Inbox, badge: totalPending, badgeColor: 'bg-rose-500 text-white', description: 'Pending Tasks', visible: true },
-      { name: 'Team', path: '/team', icon: Users, description: 'Live Leave, Calendar & Peers', visible: true },
-      { name: 'My Finances', path: '/finance', icon: Wallet, description: 'Personal Salary & Taxes', visible: true },
-      { name: 'Organisation', path: '/org', icon: Building2, description: 'Directory & Policies', visible: true },
-      // Finance Department Workspace (Matrix-driven or Finance Hub)
-      { name: 'Finance Department', path: '/finance-hub/payroll', icon: DollarSign, description: 'Enterprise Payroll & Accounting', visible: hasFinancePortal },
-      // Live Matrix-Controlled Modules
-      { name: 'Branch Monitor', path: '/admin/branch-monitor', icon: Activity, description: 'Multi-Hub Oversight', visible: permissions?.canView('branchMonitor') },
-      { name: 'HR Dashboard', path: '/hr/dashboard', icon: LayoutDashboard, description: 'Command Center', visible: permissions?.canAccessHR },
-      { name: 'Employees', path: '/hr/employees', icon: Users, description: 'Directory & Lifecycle', visible: permissions?.canView('employees') && vePerm !== 'Self' },
-      { name: 'Employee Transfers', path: '/hr/transfers', icon: ArrowLeftRight, description: 'Inter-Branch Mobility', visible: permissions?.canView('employees') && vePerm !== 'Self' },
-      { name: 'Attendance', path: '/hr/attendance', icon: Clock, description: 'Live Biometric Console', visible: permissions?.canView('attendance') && attPerm !== 'Self' },
-      { name: 'Leaves', path: '/hr/leaves', icon: Calendar, badge: pendingLeaves, badgeColor: 'bg-amber-500 text-white', description: 'Approvals & Ledger', visible: permissions?.canView('leaves') },
-      { name: 'Onboarding Management', path: '/hr/onboarding-tracker', icon: UserCheck, badge: pendingOnboarding, badgeColor: 'bg-emerald-500 text-white', description: 'Lifecycle & Joining', children: onboardingSubItems, visible: permissions?.canView('recruitment') },
-      { name: 'Payroll', path: '/hr/payroll', icon: DollarSign, description: 'Runs & CTC Master', visible: permissions?.canView('payroll') && permissions?.hasPayrollAccess() },
-      { name: 'Audit Logs', path: '/hr/audit-logs', icon: FileText, description: 'Audit & CSV Export', visible: permissions?.canView('audit') }
-    ].filter(item => item.visible !== false);
-  }
+  // Universal Employee Menu (Exact same order for ALL 6 roles, including Global Admin)
+  const universalEmployeeItems = [
+    { name: 'Home', path: '/home', icon: Home, description: 'Personal Overview', visible: true },
+    { name: 'Me', path: '/me', icon: User, description: 'Profile, Attendance & Leave', visible: true },
+    { name: 'Inbox', path: '/inbox', icon: Inbox, badge: totalPending, badgeColor: 'bg-rose-500 text-white', description: 'Pending Tasks', visible: true },
+    { name: 'Team', path: '/team', icon: Users, description: 'Live Leave, Calendar & Peers', visible: true },
+    { name: 'My Finances', path: '/finance', icon: Wallet, description: 'Personal Salary & Taxes', visible: true },
+    { name: 'Org', path: '/org', icon: Building2, description: 'Directory & Policies', visible: true }
+  ];
+
+  // Position-Wise / Role Matrix Modules (Directly below, zero divider, unique icons)
+  const roleMatrixItems = [
+    {
+      name: isGlobalAdmin ? 'Command Center' : 'HR Dashboard',
+      path: isGlobalAdmin ? '/admin/dashboard' : '/hr/dashboard',
+      icon: LayoutDashboard,
+      description: isGlobalAdmin ? 'Executive HUD' : 'Command Center',
+      visible: isGlobalAdmin || permissions?.canAccessHR
+    },
+    {
+      name: 'Employees Directory',
+      path: '/hr/employees',
+      icon: Contact,
+      description: 'Directory & Lifecycle',
+      visible: isGlobalAdmin || (permissions?.canView('employees') && vePerm !== 'Self')
+    },
+    {
+      name: 'Employee Transfers',
+      path: '/hr/transfers',
+      icon: ArrowLeftRight,
+      description: 'Inter-Branch Mobility',
+      visible: isGlobalAdmin || (permissions?.canView('employees') && vePerm !== 'Self')
+    },
+    {
+      name: 'Attendance Logs',
+      path: '/hr/attendance',
+      icon: Clock,
+      description: 'Live Biometric Console',
+      visible: isGlobalAdmin || (permissions?.canView('attendance') && attPerm !== 'Self')
+    },
+    {
+      name: 'Leave Approvals',
+      path: '/hr/leaves',
+      icon: CalendarCheck,
+      badge: pendingLeaves,
+      badgeColor: 'bg-amber-500 text-white',
+      description: 'Approvals & Ledger',
+      visible: isGlobalAdmin || permissions?.canView('leaves')
+    },
+    {
+      name: 'Payroll Processing',
+      path: '/hr/payroll',
+      icon: IndianRupee,
+      description: 'Runs & CTC Master',
+      visible: isGlobalAdmin || (permissions?.canView('payroll') && permissions?.hasPayrollAccess())
+    },
+    {
+      name: 'Finance Department',
+      path: '/finance-hub/payroll',
+      icon: Landmark,
+      description: 'Enterprise Payroll & Accounting',
+      visible: !isGlobalAdmin && hasFinancePortal
+    },
+    {
+      name: 'Hiring & Onboarding',
+      path: '/hr/onboarding-tracker',
+      icon: Briefcase,
+      badge: pendingOnboarding,
+      badgeColor: 'bg-emerald-500 text-white',
+      description: 'Lifecycle & Joining',
+      children: onboardingSubItems,
+      visible: isGlobalAdmin || permissions?.canView('recruitment')
+    },
+    {
+      name: 'Audit Logs',
+      path: '/hr/audit-logs',
+      icon: FileSearch,
+      description: 'Audit & CSV Export',
+      visible: isGlobalAdmin || permissions?.canView('audit')
+    },
+    {
+      name: 'Branch Monitor',
+      path: '/admin/branch-monitor',
+      icon: Globe,
+      description: 'Live Office & Financial Oversight',
+      visible: isGlobalAdmin || permissions?.canView('branchMonitor')
+    },
+    {
+      name: 'Role Matrix & Settings',
+      path: '/hr/settings',
+      icon: SlidersHorizontal,
+      description: 'System Governance & RBAC',
+      visible: isGlobalAdmin
+    }
+  ];
+
+  const navItems = [...universalEmployeeItems, ...roleMatrixItems].filter(item => item.visible !== false);
 
   const portalBadge = roleTier === 'Global Admin' || isGlobalAdminRoute
     ? { text: 'GLOBAL ADMIN', color: 'bg-purple-500/20 text-purple-300' }
@@ -155,7 +206,7 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
                 ? 'bg-brand-600/20 text-brand-300 border border-brand-500/30'
                 : 'text-slate-400 hover:bg-slate-800/80 hover:text-slate-200'
             } ${collapsed ? 'justify-center' : ''}`}
-            title={collapsed ? item.name : undefined}
+            title={item.name}
           >
             <Icon className="h-4 w-4 shrink-0" />
             {!collapsed && (

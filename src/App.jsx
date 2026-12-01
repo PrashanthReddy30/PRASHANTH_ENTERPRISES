@@ -66,6 +66,7 @@ export function App() {
             
             {/* 1. Employee Self-Service (ESS) Portal */}
             <Route path="home" element={<Home />} />
+            <Route path="dashboard" element={<Navigate to="/home" replace />} />
             <Route path="me" element={<Me />} />
             <Route path="inbox" element={<Inbox />} />
             <Route path="team" element={<MyTeam />} />
@@ -75,6 +76,7 @@ export function App() {
             <Route path="finance" element={<Finance />} />
             <Route path="finance/:section" element={<Finance />} />
             <Route path="finance/:section/:subSection" element={<Finance />} />
+            <Route path="my-finances" element={<Navigate to="/finance" replace />} />
             <Route path="finances" element={<Navigate to="/finance" replace />} />
 
             {/* 2. HR Admin Portal (Guarded by Live Role-Based Access Matrix) */}
