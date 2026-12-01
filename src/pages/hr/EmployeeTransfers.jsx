@@ -1,5 +1,7 @@
 import React, { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
+  ArrowLeft,
   ArrowLeftRight,
   Search,
   CheckCircle2,
@@ -43,6 +45,7 @@ const TABS = [
 ];
 
 export function EmployeeTransfers() {
+  const navigate = useNavigate();
   const { storeData, currentUser, permissions } = useAuth();
   const [activeTab, setActiveTab] = useState('new');
   const [toast, setToast] = useState(null);
@@ -240,7 +243,17 @@ export function EmployeeTransfers() {
       {/* Header */}
       <div className="bg-slate-900 text-white rounded-2xl p-5 sm:p-6 shadow-md border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-brand-300">Employee Management &bull; Mobility</span>
+          <button
+            type="button"
+            onClick={() => navigate('/hr/employees')}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:bg-slate-700 hover:text-white transition mb-2.5 cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to Employee Directory</span>
+          </button>
+          <div className="block">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-brand-300">Employee Management &bull; Mobility</span>
+          </div>
           <h1 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2 mt-0.5">
             <ArrowLeftRight className="w-6 h-6 text-brand-400" />
             Employee Inter-Branch Transfer Management

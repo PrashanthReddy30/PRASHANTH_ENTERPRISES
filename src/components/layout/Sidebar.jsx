@@ -11,7 +11,6 @@ import {
   ChevronDown,
   LayoutDashboard,
   Contact,
-  ArrowLeftRight,
   Clock,
   CalendarCheck,
   IndianRupee,
@@ -99,13 +98,6 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
       path: '/hr/employees',
       icon: Contact,
       description: 'Directory & Lifecycle',
-      visible: isGlobalAdmin || (permissions?.canView('employees') && vePerm !== 'Self')
-    },
-    {
-      name: 'Employee Transfers',
-      path: '/hr/transfers',
-      icon: ArrowLeftRight,
-      description: 'Inter-Branch Mobility',
       visible: isGlobalAdmin || (permissions?.canView('employees') && vePerm !== 'Self')
     },
     {
