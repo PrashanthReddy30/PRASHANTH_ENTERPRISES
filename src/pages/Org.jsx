@@ -212,8 +212,17 @@ function OrgTreeNode({ node, depth = 0, expandedMap, toggleNode, searchTerm }) {
   );
 }
 
+function normalizeBranch(val) {
+  const s = String(val || '').trim().toLowerCase();
+  if (!s) return '';
+  if (s.includes('hyd') || s.includes('pe-hyd')) return 'hyderabad';
+  if (s.includes('che') || s.includes('maa') || s.includes('pe-che') || s.includes('pe-maa')) return 'chennai';
+  if (s.includes('mum') || s.includes('bom') || s.includes('pe-mum') || s.includes('pe-bom')) return 'mumbai';
+  return s.replace(/\s+hub$/i, '').trim();
+}
+
 export function Org() {
-  const { storeData, currentUser, permissions } = useAuth();
+  const { storeData, rawStoreData, currentUser, permissions } = useAuth();
   const [activeTab, setActiveTab] = useState('employees');
   const [employeeSubTab, setEmployeeSubTab] = useState('directory');
   const [searchDoc, setSearchDoc] = useState('');
@@ -231,10 +240,15 @@ export function Org() {
     branchScope.includes('company') ||
     currentUser?.role === 'global_admin' ||
     currentUser?.role === 'central_hr';
-  const userOwnBranch = currentUser?.branch || 'Hyderabad';
+  const userOwnBranchNorm = normalizeBranch(currentUser?.branch || currentUser?.workLocation || 'Hyderabad') || 'hyderabad';
+  const userOwnBranch = userOwnBranchNorm.charAt(0).toUpperCase() + userOwnBranchNorm.slice(1);
 
   const scopedEmployees = useMemo(() => {
-    const all = Array.isArray(storeData?.employees) ? storeData.employees : [];
+    const all = Array.isArray(rawStoreData?.employees)
+      ? rawStoreData.employees
+      : Array.isArray(storeData?.employees)
+        ? storeData.employees
+        : [];
     const active = all.filter((emp) => {
       const status = String(emp.status || 'Active').toLowerCase();
       return status !== 'terminated' && status !== 'inactive' && status !== 'exited';
@@ -242,10 +256,32 @@ export function Org() {
 
     const filtered = isAllBranchesScope
       ? active
-      : active.filter((emp) => String(emp.branch || 'Hyderabad').toLowerCase() === String(userOwnBranch).toLowerCase());
+      : active.filter((emp) => {
+          const empBranchNorm = normalizeBranch(emp.branch);
+          const empLocNorm = normalizeBranch(emp.workLocation);
+          return empBranchNorm === userOwnBranchNorm || empLocNorm === userOwnBranchNorm;
+        });
 
-    return [...filtered].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
-  }, [storeData?.employees, isAllBranchesScope, userOwnBranch]);
+    // Expose only safe public directory fields (no salary, bank, PAN/UAN, or private HR records)
+    return filtered
+      .map((emp) => ({
+        id: emp.id || emp.employeeId,
+        employeeId: emp.employeeId || emp.id,
+        name: emp.name || 'Employee',
+        role: emp.role || emp.designation || 'Team Member',
+        department: emp.department || 'Operations',
+        email: emp.email || '',
+        phone: emp.phone || emp.personal?.mobile || '',
+        branch: emp.branch || emp.workLocation || 'Hyderabad',
+        workLocation: emp.workLocation || emp.branch || '',
+        managerId: emp.managerId || emp.reportingManagerId || '',
+        reportingManager: emp.reportingManager || emp.managerName || '',
+        managerName: emp.managerName || emp.reportingManager || '',
+        avatar: emp.avatar || '',
+        status: emp.status || 'Active',
+      }))
+      .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+  }, [rawStoreData?.employees, storeData?.employees, isAllBranchesScope, userOwnBranchNorm]);
 
   const departmentOptions = useMemo(() => {
     const set = new Set();
@@ -258,16 +294,22 @@ export function Org() {
   const branchOptions = useMemo(() => {
     const set = new Set();
     scopedEmployees.forEach((emp) => {
-      set.add(emp.branch || 'Hyderabad');
+      const norm = normalizeBranch(emp.branch) || normalizeBranch(emp.workLocation) || 'hyderabad';
+      set.add(norm.charAt(0).toUpperCase() + norm.slice(1));
     });
     return Array.from(set).sort();
   }, [scopedEmployees]);
 
   const filteredDirectoryEmployees = useMemo(() => {
     const q = dirSearch.trim().toLowerCase();
+    const branchFilterNorm = branchFilter === 'ALL' ? 'ALL' : normalizeBranch(branchFilter);
     return scopedEmployees.filter((emp) => {
       if (deptFilter !== 'ALL' && emp.department !== deptFilter) return false;
-      if (isAllBranchesScope && branchFilter !== 'ALL' && (emp.branch || 'Hyderabad') !== branchFilter) return false;
+      if (isAllBranchesScope && branchFilterNorm !== 'ALL') {
+        const empBranchNorm = normalizeBranch(emp.branch);
+        const empLocNorm = normalizeBranch(emp.workLocation);
+        if (empBranchNorm !== branchFilterNorm && empLocNorm !== branchFilterNorm) return false;
+      }
       if (!q) return true;
       return (
         String(emp.name || '').toLowerCase().includes(q) ||
