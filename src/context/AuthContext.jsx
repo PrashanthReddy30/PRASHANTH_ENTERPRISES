@@ -369,8 +369,8 @@ export function AuthProvider({ children }) {
       return false; // General HR Payroll module requires higher than Self Slips
     }
 
-    if (payVal === 'Verify') {
-      if (level === 'process') return false; // Verify mode cannot run or finalize payroll
+    if (payVal === 'Audit / Verify' || payVal === 'Verify') {
+      if (level === 'process') return false; // Audit / Verify mode cannot run or finalize payroll
       if (targetEmployee && scopeVal === 'Assigned Hub') {
         const userBranch = currentUser.branchScope || currentUser.branch || '';
         const targetBranch = targetEmployee.branch || targetEmployee.workLocation || '';
@@ -379,7 +379,16 @@ export function AuthProvider({ children }) {
       return true;
     }
 
-    if (payVal === 'Full Process' || payVal === 'Full Proc' || payVal === 'Full Audit') {
+    if (payVal === 'Branch Wise') {
+      if (targetEmployee) {
+        const userBranch = currentUser.branchScope || currentUser.branch || '';
+        const targetBranch = targetEmployee.branch || targetEmployee.workLocation || '';
+        return targetBranch.toLowerCase() === userBranch.toLowerCase();
+      }
+      return true;
+    }
+
+    if (payVal === 'Full' || payVal === 'Full Process' || payVal === 'Full Proc' || payVal === 'Full Audit') {
       if (targetEmployee && scopeVal === 'Assigned Hub') {
         const userBranch = currentUser.branchScope || currentUser.branch || '';
         const targetBranch = targetEmployee.branch || targetEmployee.workLocation || '';
@@ -421,7 +430,7 @@ export function AuthProvider({ children }) {
     }[moduleKey];
 
     if (!mapKey) return 'None';
-    if (targetIsGlobal) return mapKey === 'pay' ? 'Full Audit' : 'Full';
+    if (targetIsGlobal) return mapKey === 'pay' ? 'Full' : 'Full';
     if (userOverrides[mapKey] !== undefined) return userOverrides[mapKey];
     return row?.[mapKey] ?? 'None';
   };

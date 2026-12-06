@@ -1,4 +1,5 @@
 import React from 'react';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { AccessRestricted } from './AccessRestricted';
 
@@ -32,6 +33,10 @@ export function ProtectedRoute({
     }
   } else if (module === 'payroll') {
     displayModuleName = 'Payroll & Finance';
+    const payPerm = permissions.getPermission?.(null, 'payroll');
+    if (payPerm === 'Self Slips') {
+      return <Navigate to="/finance" replace />;
+    }
     isAllowed = permissions.canView('payroll') && permissions.hasPayrollAccess();
   } else if (module === 'recruitment') {
     displayModuleName = 'Hiring & Recruitment Management';

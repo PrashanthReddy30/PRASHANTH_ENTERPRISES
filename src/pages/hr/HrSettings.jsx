@@ -44,7 +44,7 @@ const PERMISSION_OPTIONS = {
   me: ['None', 'Self', 'Team', 'Branch', 'Full'],
   att: ['None', 'Self', 'Team', 'Branch', 'Full'],
   al: ['None', 'Direct Reports', 'Branch', 'Full'],
-  pay: ['None', 'Self Slips', 'Verify', 'Full Process', 'Full Audit'],
+  pay: ['None', 'Self Slips', 'Branch Wise', 'Audit / Verify', 'Full'],
   rec: ['None', 'View Jobs', 'Interviews', 'Branch', 'Full'],
   aud: ['None', 'Financial', 'Branch', 'Full'],
   branchMonitor: ['None', 'Branch', 'Full'],
@@ -55,10 +55,10 @@ const PERMISSION_OPTIONS = {
 const DEFAULT_ROLE_MATRIX = [
   { role: 'Employee', ve: 'Self', me: 'None', att: 'Self', al: 'None', pay: 'Self Slips', rec: 'View Jobs', aud: 'None', branchMonitor: 'None', searchAccess: 'Basic', scope: 'Self' },
   { role: 'Manager', ve: 'Team', me: 'None', att: 'Team', al: 'Direct Reports', pay: 'None', rec: 'Interviews', aud: 'None', branchMonitor: 'None', searchAccess: 'Branch', scope: 'Department' },
-  { role: 'Branch HR', ve: 'Branch', me: 'Branch', att: 'Branch', al: 'Branch', pay: 'None', rec: 'Branch', aud: 'Branch', branchMonitor: 'None', searchAccess: 'Branch', scope: 'Assigned Hub' },
-  { role: 'Central HR', ve: 'Full', me: 'Full', att: 'Full', al: 'Full', pay: 'Verify', rec: 'Full', aud: 'Full', branchMonitor: 'None', searchAccess: 'Full', scope: 'All Hubs' },
-  { role: 'Finance', ve: 'Read', me: 'None', att: 'Read', al: 'None', pay: 'Full Process', rec: 'None', aud: 'Financial', branchMonitor: 'None', searchAccess: 'Basic', scope: 'All Hubs' },
-  { role: 'Global Admin', ve: 'Full', me: 'Full', att: 'Full', al: 'Full', pay: 'Full Audit', rec: 'Full', aud: 'Full', branchMonitor: 'Full', searchAccess: 'Full', scope: 'Company-Wide' }
+  { role: 'Branch HR', ve: 'Branch', me: 'Branch', att: 'Branch', al: 'Branch', pay: 'Branch Wise', rec: 'Branch', aud: 'Branch', branchMonitor: 'None', searchAccess: 'Branch', scope: 'Assigned Hub' },
+  { role: 'Central HR', ve: 'Full', me: 'Full', att: 'Full', al: 'Full', pay: 'Audit / Verify', rec: 'Full', aud: 'Full', branchMonitor: 'None', searchAccess: 'Full', scope: 'All Hubs' },
+  { role: 'Finance', ve: 'Read', me: 'None', att: 'Read', al: 'None', pay: 'Full', rec: 'None', aud: 'Financial', branchMonitor: 'None', searchAccess: 'Basic', scope: 'All Hubs' },
+  { role: 'Global Admin', ve: 'Full', me: 'Full', att: 'Full', al: 'Full', pay: 'Full', rec: 'Full', aud: 'Full', branchMonitor: 'Full', searchAccess: 'Full', scope: 'Company-Wide' }
 ];
 
 export function HrSettings() {
