@@ -680,14 +680,14 @@ export function PayrollManagement() {
               )}
             </div>
 
-            {/* Financial Aggregate Cards (Branch-Scoped) */}
+            {/* Financial Aggregate Cards (Branch-Scoped — 100% synced with Preview Table Grand Total) */}
             <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
                 <p className="text-xs font-semibold text-slate-500">
                   Total Gross Earnings {isBranchLocked ? `(${userBranch})` : activeBranch !== 'ALL' ? `(${activeBranch})` : ''}
                 </p>
                 <p className="text-2xl font-bold text-slate-900 mt-1">
-                  ₹ {(isBranchLocked || activeBranch !== 'ALL' ? branchMetrics.gross : displayRun.totalGross).toLocaleString()}
+                  ₹ {branchMetrics.gross.toLocaleString('en-IN')}
                 </p>
                 <p className="text-[11px] text-slate-400 mt-1">Basic + HRA + Special Allowances</p>
               </div>
@@ -697,9 +697,9 @@ export function PayrollManagement() {
                   Statutory Deductions {isBranchLocked ? `(${userBranch})` : activeBranch !== 'ALL' ? `(${activeBranch})` : ''}
                 </p>
                 <p className="text-2xl font-bold text-rose-600 mt-1">
-                  ₹ {(isBranchLocked || activeBranch !== 'ALL' ? branchMetrics.deductions : displayRun.totalDeductions).toLocaleString()}
+                  ₹ {branchMetrics.deductions.toLocaleString('en-IN')}
                 </p>
-                <p className="text-[11px] text-slate-400 mt-1">EPF (12%) + PT (₹200) + TDS</p>
+                <p className="text-[11px] text-slate-400 mt-1">EPF (12%) + ESI + PT + TDS + LOP</p>
               </div>
 
               <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
@@ -707,9 +707,147 @@ export function PayrollManagement() {
                   Total Net Disbursed {isBranchLocked ? `(${userBranch})` : activeBranch !== 'ALL' ? `(${activeBranch})` : ''}
                 </p>
                 <p className="text-2xl font-bold text-emerald-600 mt-1">
-                  ₹ {(isBranchLocked || activeBranch !== 'ALL' ? branchMetrics.net : displayRun.totalNet).toLocaleString()}
+                  ₹ {branchMetrics.net.toLocaleString('en-IN')}
                 </p>
                 <p className="text-[11px] text-emerald-700 font-medium mt-1">Direct Bank Payout Pushed</p>
+              </div>
+            </div>
+
+            {/* Employee-Wise Salary & Attendance Breakdown Preview Table */}
+            <div className="mt-6 border-t border-slate-100 pt-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+                <div>
+                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                    Employee Salary Breakdown Preview ({selectedPeriodObj?.label} • {branchTargetLabel})
+                  </h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Verify individual attendance, earnings, statutory deductions, and net payable before authorizing payroll.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleDownloadPreviewCsv}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>Download CSV / Excel</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handlePrintPayrollRegister}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white transition"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Download PDF / Print</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-[10px] font-bold text-slate-600 uppercase">
+                      <th className="py-2.5 px-3">Employee</th>
+                      <th className="py-2.5 px-3">Attendance (Tot / Pres / PL / LOP)</th>
+                      <th className="py-2.5 px-3">Earnings Breakdown</th>
+                      <th className="py-2.5 px-3">Deductions Breakdown</th>
+                      <th className="py-2.5 px-3 text-right">Net Payable</th>
+                      <th className="py-2.5 px-3 text-center">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 bg-white">
+                    {employeePreviewRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-8 text-center text-slate-400">
+                          No active employees found for {branchTargetLabel}.
+                        </td>
+                      </tr>
+                    ) : (
+                      employeePreviewRows.map((row) => {
+                        const rowStatus = displayRun.status === 'Finalized' ? 'Finalized' : 'Preview Ready';
+                        return (
+                          <tr key={row.emp.id} className="hover:bg-slate-50/70">
+                            <td className="py-2.5 px-3">
+                              <div className="flex items-center gap-2.5">
+                                {row.emp.avatar ? (
+                                  <img
+                                    src={row.emp.avatar}
+                                    alt={row.emp.name}
+                                    className="h-8 w-8 rounded-full object-cover border border-slate-200 shrink-0"
+                                  />
+                                ) : (
+                                  <div className="h-8 w-8 rounded-full bg-brand-600 text-white flex items-center justify-center text-[10px] font-bold shrink-0">
+                                    {(row.emp.name || 'PE').slice(0, 2).toUpperCase()}
+                                  </div>
+                                )}
+                                <div className="min-w-0">
+                                  <div className="font-bold text-slate-900 truncate">{row.emp.name}</div>
+                                  <div className="text-[10px] text-slate-500 truncate">
+                                    <span className="font-mono">{row.emp.employeeId}</span> • {row.emp.role}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+
+                            <td className="py-2.5 px-3 whitespace-nowrap font-mono text-[11px] text-slate-700">
+                              <span className="font-semibold">{row.workingDays}</span> /{' '}
+                              <span className="text-emerald-700 font-semibold">{row.presentDays}</span> /{' '}
+                              <span className="text-blue-700 font-semibold">{row.paidLeaveDays}</span> /{' '}
+                              <span className={row.lopDays > 0 ? 'text-rose-600 font-bold' : 'text-slate-500'}>{row.lopDays}</span>
+                            </td>
+
+                            <td className="py-2.5 px-3 text-[11px] text-slate-600 whitespace-nowrap">
+                              <div>Basic: <span className="font-mono font-semibold text-slate-800">₹{row.basic.toLocaleString('en-IN')}</span> • HRA: <span className="font-mono font-semibold text-slate-800">₹{row.hra.toLocaleString('en-IN')}</span></div>
+                              <div>Allow: <span className="font-mono font-semibold text-slate-800">₹{row.specialAllowance.toLocaleString('en-IN')}</span> • Gross: <span className="font-mono font-bold text-slate-900">₹{row.gross.toLocaleString('en-IN')}</span></div>
+                            </td>
+
+                            <td className="py-2.5 px-3 text-[11px] text-slate-600 whitespace-nowrap">
+                              <div>EPF: <span className="font-mono">₹{row.epf.toLocaleString('en-IN')}</span> • ESI: <span className="font-mono">₹{row.esi.toLocaleString('en-IN')}</span> • PT: <span className="font-mono">₹{row.pt.toLocaleString('en-IN')}</span></div>
+                              <div>TDS: <span className="font-mono">₹{row.tds.toLocaleString('en-IN')}</span>{row.lopDeduction > 0 ? ` • LOP: ₹${row.lopDeduction.toLocaleString('en-IN')}` : ''} • Total: <span className="font-mono font-bold text-rose-600">₹{row.totalDeductions.toLocaleString('en-IN')}</span></div>
+                            </td>
+
+                            <td className="py-2.5 px-3 text-right font-mono font-bold text-emerald-700 text-sm whitespace-nowrap">
+                              ₹{row.netPayable.toLocaleString('en-IN')}
+                            </td>
+
+                            <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                              <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold border ${
+                                rowStatus === 'Finalized'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : 'bg-blue-50 text-blue-700 border-blue-200'
+                              }`}>
+                                {rowStatus}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                  {employeePreviewRows.length > 0 && (
+                    <tfoot>
+                      <tr className="border-t-2 border-slate-200 bg-slate-50 font-bold text-slate-900 text-xs">
+                        <td className="py-3 px-3" colSpan={2}>
+                          GRAND TOTAL ({employeePreviewRows.length} Active Personnel)
+                        </td>
+                        <td className="py-3 px-3 font-mono whitespace-nowrap">
+                          Gross: ₹{branchMetrics.gross.toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-3 px-3 font-mono text-rose-600 whitespace-nowrap">
+                          Deductions: ₹{branchMetrics.deductions.toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono text-emerald-700 text-sm whitespace-nowrap">
+                          ₹{branchMetrics.net.toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-3 px-3 text-center text-[10px] text-slate-500">
+                          {displayRun.status === 'Finalized' ? 'Finalized' : 'Preview Ready'}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  )}
+                </table>
               </div>
             </div>
 
