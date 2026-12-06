@@ -1102,7 +1102,7 @@ export function Me() {
                         <div className="py-2 text-[11px] font-bold text-slate-700 border-b border-slate-200 flex items-center justify-between">
                           <span className="truncate pr-1">{currentDayData.location || 'Hyderabad maindoor'}</span>
                           <span className="text-[10px] text-emerald-600 font-medium flex items-center gap-1 shrink-0">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                             Matrix Synced
                           </span>
                         </div>
@@ -1366,7 +1366,7 @@ export function Me() {
                         </td>
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           <span className="rounded-full px-2.5 py-0.5 text-[10px] font-bold border bg-amber-50 text-amber-700 border-amber-200 inline-flex items-center gap-1">
-                            <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
+                            <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                             <span>Pending Approval</span>
                           </span>
                         </td>
