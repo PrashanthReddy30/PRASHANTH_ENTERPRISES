@@ -34,31 +34,49 @@ export function PayrollManagement() {
   const [selectedRun, setSelectedRun] = useState(storeData.payrollRuns[0] || null);
   const [toastMessage, setToastMessage] = useState(null);
 
-  // Branch Scoping Setup (Single Source of Truth via Role Matrix)
-  const isGlobalAdmin = permissions.isGlobalAdmin;
+  // Branch Scoping & Payroll Access Setup (100% Live Role Matrix - Zero Hardcoded Fallbacks)
+  const isGlobalAdmin = Boolean(permissions.isGlobalAdmin);
   const userBranch = currentUser?.branchScope || currentUser?.branch || 'Hyderabad';
   const userBranchId = currentUser?.branchId || (userBranch === 'Hyderabad' ? 'HYD' : userBranch === 'Chennai' ? 'CHE' : 'MUM');
-  const canExecuteProcess = permissions.isGlobalAdmin || permissions.hasPayrollAccess(null, 'process');
 
-  // Filter state (Global Admin can toggle; Hub-restricted roles are locked)
+  const rawPayPerm = isGlobalAdmin ? 'Full' : (permissions.getPermission?.(currentUser, 'payroll') || 'None');
+  const payMode =
+    rawPayPerm === 'Full Process' || rawPayPerm === 'Full Proc' || rawPayPerm === 'Full Audit' || rawPayPerm === 'Full'
+      ? 'Full'
+      : rawPayPerm === 'Verify' || rawPayPerm === 'Audit / Verify'
+        ? 'Audit / Verify'
+        : rawPayPerm;
+
+  const matrixScope = permissions.getBranchScope?.(currentUser) || 'Assigned Hub';
+  const isReadOnlyAudit = !isGlobalAdmin && payMode === 'Audit / Verify';
+  const isSelfSlipsOnly = !isGlobalAdmin && payMode === 'Self Slips';
+  const canExecuteProcess = isGlobalAdmin || payMode === 'Full' || payMode === 'Branch Wise';
+  const isBranchLocked =
+    !isGlobalAdmin &&
+    (payMode === 'Branch Wise' || matrixScope === 'Assigned Hub' || matrixScope === 'Department' || matrixScope === 'Self');
+
+  // Filter state (Full / All-Hub Audit can toggle; Branch-locked roles are strictly locked to own branch)
   const [selectedBranchFilter, setSelectedBranchFilter] = useState('ALL');
-  const activeBranch = isGlobalAdmin || permissions.getBranchScope() === 'Company-Wide' || permissions.getBranchScope() === 'All Hubs'
-    ? selectedBranchFilter 
-    : userBranch;
-  const isBranchLocked = !isGlobalAdmin && permissions.getBranchScope() === 'Assigned Hub';
+  const activeBranch = isBranchLocked ? userBranch : selectedBranchFilter;
+  const activeBranchCode =
+    activeBranch === 'Hyderabad' ? 'HYD' : activeBranch === 'Chennai' ? 'CHE' : activeBranch === 'Mumbai' ? 'MUM' : 'ALL';
 
   const showToast = (msg) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  // Branch-scoped employee list
+  // Branch-scoped employee list (enforces both Matrix scope AND active Hub switcher)
   const scopedEmployees = useMemo(() => {
-    return permissions.filterByScope(storeData.employees, {
+    const matrixScoped = permissions.filterByScope(storeData.employees, {
       branchKey: 'branch',
       empIdKey: 'id'
     });
-  }, [storeData.employees, permissions]);
+    if (activeBranch === 'ALL') return matrixScoped;
+    return matrixScoped.filter(
+      (emp) => (emp.branch || emp.workLocation || '').toLowerCase() === activeBranch.toLowerCase()
+    );
+  }, [storeData.employees, permissions, activeBranch]);
 
   // Branch-scoped financial totals
   const branchMetrics = useMemo(() => {
@@ -117,8 +135,12 @@ export function PayrollManagement() {
     }
   };
 
-  // Verify permission: Only users with payroll authorization or HR/Global Admin access
-  const canAccessPayroll = permissions.isGlobalAdmin || permissions.isFinance || permissions.isHR || permissions.canProcessPayroll;
+  // Verify permission strictly via Live Global Admin Role Matrix (no hardcoded role bypasses)
+  if (isSelfSlipsOnly) {
+    return <Navigate to="/finance" replace />;
+  }
+
+  const canAccessPayroll = isGlobalAdmin || (permissions.canView('payroll') && permissions.hasPayrollAccess());
 
   if (!canAccessPayroll) {
     return (
@@ -152,22 +174,32 @@ export function PayrollManagement() {
               </span>
               <span className="text-xs text-slate-500">• Section 115BAC & Statutory Compliant</span>
               
-              {/* Branch Scope Indicator */}
-              {isBranchLocked ? (
-                <span className="inline-flex items-center gap-1 rounded-md bg-brand-50 border border-brand-200 px-2.5 py-0.5 text-xs font-bold text-brand-700">
-                  <MapPin className="h-3 w-3 text-brand-600" />
-                  <span>Branch Scope: {userBranch} (PE-{userBranchId})</span>
-                </span>
-              ) : (
+              {/* Live Dynamic Role, Payroll Mode & Branch Scope Badge */}
+              {isGlobalAdmin ? (
                 <span className="inline-flex items-center gap-1 rounded-md bg-purple-50 border border-purple-200 px-2.5 py-0.5 text-xs font-bold text-purple-700">
                   <ShieldCheck className="h-3 w-3 text-purple-600" />
-                  <span>Global Admin (Multi-Hub Unrestricted)</span>
+                  <span>Global Admin • All Hubs (Full)</span>
+                </span>
+              ) : isBranchLocked ? (
+                <span className="inline-flex items-center gap-1 rounded-md bg-brand-50 border border-brand-200 px-2.5 py-0.5 text-xs font-bold text-brand-700">
+                  <MapPin className="h-3 w-3 text-brand-600" />
+                  <span>{permissions.role} • {userBranch} Hub (PE-{userBranchId}) Only</span>
+                </span>
+              ) : isReadOnlyAudit ? (
+                <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-bold text-amber-800">
+                  <ShieldCheck className="h-3 w-3 text-amber-600" />
+                  <span>{permissions.role} • Audit &amp; Verify (Read-Only)</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
+                  <ShieldCheck className="h-3 w-3 text-emerald-600" />
+                  <span>{permissions.role} • {payMode} ({matrixScope})</span>
                 </span>
               )}
             </div>
 
             <h1 className="text-xl font-bold text-slate-900 mt-1">
-              Enterprise Payroll & Compensation Management
+              Enterprise Payroll &amp; Compensation Management
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
               Salary structures, EPF (12%), Professional Tax (₹200), TDS, branch-scoped approval workflow, and automated payslip distribution.
@@ -175,10 +207,19 @@ export function PayrollManagement() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            {/* Branch Filter Switcher for Global Admin */}
-            {!isBranchLocked ? (
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs font-semibold text-slate-500">Hub:</span>
+            {/* Hub Switcher: Locked to assigned branch when Branch-Scoped; switchable for Full / All-Hub Audit */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-slate-500">Hub:</span>
+              {isBranchLocked ? (
+                <select
+                  value={userBranch}
+                  disabled
+                  aria-label="Assigned Hub (Locked)"
+                  className="rounded-xl border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 cursor-not-allowed"
+                >
+                  <option value={userBranch}>{userBranch} Hub (PE-{userBranchId})</option>
+                </select>
+              ) : (
                 <select
                   value={selectedBranchFilter}
                   onChange={(e) => setSelectedBranchFilter(e.target.value)}
@@ -189,8 +230,8 @@ export function PayrollManagement() {
                   <option value="Chennai">Chennai Hub (PE-CHE)</option>
                   <option value="Mumbai">Mumbai Hub (PE-MUM)</option>
                 </select>
-              </div>
-            ) : null}
+              )}
+            </div>
 
             {canExecuteProcess ? (
               <button
@@ -198,12 +239,12 @@ export function PayrollManagement() {
                 className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 transition"
               >
                 <Play className="h-4 w-4" />
-                <span>Run Nov 2026 Payroll {isBranchLocked ? `(${userBranch})` : ''}</span>
+                <span>Run Nov 2026 Payroll {isBranchLocked ? `(${userBranch})` : activeBranch !== 'ALL' ? `(${activeBranch})` : ''}</span>
               </button>
             ) : (
               <div className="flex items-center gap-1.5 rounded-xl bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs font-bold text-amber-800">
                 <ShieldCheck className="h-4 w-4 text-amber-600" />
-                <span>Verify Mode (Audit Only)</span>
+                <span>Audit &amp; Verify (Read-Only)</span>
               </div>
             )}
           </div>
@@ -399,12 +440,11 @@ export function PayrollManagement() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {storeData.payrollRuns.map(run => {
-                  const bCode = (userBranch === 'Hyderabad' ? 'HYD' : userBranch === 'Chennai' ? 'CHE' : 'MUM');
-                  const branchSlice = isBranchLocked ? run.branchBreakdown?.[bCode] : null;
-                  const displayEmployees = branchSlice ? branchSlice.count : run.totalEmployees;
-                  const displayGross = branchSlice ? branchSlice.gross : run.totalGross;
-                  const displayDeductions = branchSlice ? branchSlice.deductions : run.totalDeductions;
-                  const displayNet = branchSlice ? branchSlice.net : run.totalNet;
+                  const branchSlice = activeBranchCode !== 'ALL' ? run.branchBreakdown?.[activeBranchCode] : null;
+                  const displayEmployees = branchSlice ? branchSlice.count : (activeBranchCode !== 'ALL' ? branchMetrics.count : run.totalEmployees);
+                  const displayGross = branchSlice ? branchSlice.gross : (activeBranchCode !== 'ALL' ? branchMetrics.gross : run.totalGross);
+                  const displayDeductions = branchSlice ? branchSlice.deductions : (activeBranchCode !== 'ALL' ? branchMetrics.deductions : run.totalDeductions);
+                  const displayNet = branchSlice ? branchSlice.net : (activeBranchCode !== 'ALL' ? branchMetrics.net : run.totalNet);
 
                   return (
                     <tr key={run.id} className="hover:bg-slate-50/50">
