@@ -646,9 +646,18 @@ export function AuthProvider({ children }) {
       scopedCandidates = storeData.candidates || [];
       scopedRecruitmentJobs = storeData.recruitmentJobs || [];
     } else if (recVal === 'Branch') {
-      scopedOnboarding = (storeData.onboardingCases || []).filter(o => (o.branch || o.employment?.branch || '').toLowerCase() === userBranchStr);
-      scopedCandidates = (storeData.candidates || []).filter(c => (c.branch || '').toLowerCase() === userBranchStr);
-      scopedRecruitmentJobs = (storeData.recruitmentJobs || []).filter(j => (j.branch || '').toLowerCase() === userBranchStr);
+      const normHub = (v) => {
+        const s = String(v || '').trim().toLowerCase();
+        if (s.includes('hyd')) return 'hyderabad';
+        if (s.includes('che') || s.includes('maa')) return 'chennai';
+        if (s.includes('mum') || s.includes('bom')) return 'mumbai';
+        return s.replace(/\s+hub$/i, '').trim();
+      };
+      const userHubNorm = normHub(userBranchStr);
+      const jobBranchMap = new Map((storeData.recruitmentJobs || []).map(j => [j.id, j.branch]));
+      scopedOnboarding = (storeData.onboardingCases || []).filter(o => normHub(o.branch || o.employment?.branch) === userHubNorm);
+      scopedRecruitmentJobs = (storeData.recruitmentJobs || []).filter(j => normHub(j.branch) === userHubNorm);
+      scopedCandidates = (storeData.candidates || []).filter(c => normHub(c.branch || jobBranchMap.get(c.jobId)) === userHubNorm);
     } else {
       scopedOnboarding = [];
       scopedCandidates = [];
