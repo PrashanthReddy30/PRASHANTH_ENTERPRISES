@@ -1585,7 +1585,7 @@ export function NewEmployeeOnboarding() {
       {/* ========================================================================= */}
       <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 sticky bottom-4 z-20">
         <div className="flex items-center gap-2 text-xs text-slate-500">
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
           <span>Case: <strong>{onboardingCase.id}</strong> ({onboardingCase.personal?.fullName})</span>
         </div>
 

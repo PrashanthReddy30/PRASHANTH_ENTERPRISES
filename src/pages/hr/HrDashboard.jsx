@@ -83,7 +83,7 @@ export function HrDashboard({ navigateToTab }) {
                 HR Admin Portal
               </span>
               <span className="flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
                 Matrix Intranet Synced
               </span>
             </div>
