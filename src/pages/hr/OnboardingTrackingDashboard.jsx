@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { 
   Users, 
   UserCheck, 
@@ -28,9 +28,86 @@ import { useAuth } from '../../context/AuthContext';
 import { Link, useNavigate } from 'react-router-dom';
 import { ONBOARDING_STATUSES, getOnboardingStatusStyle } from '../../services/onboardingService';
 
+const isJoiningConfirmedCase = (c) =>
+  ['Joining Confirmed', 'Onboarding Completed', 'Completed'].includes(c.status);
+
+const isCancelledCase = (c) =>
+  ['Cancelled', 'Declined'].includes(c.status);
+
+const isLetterSentOrLaterCase = (c) =>
+  c.emailTracking?.status === 'Sent' ||
+  ['Letter Sent', 'Invitation Sent', 'Acceptance Pending', 'Accepted'].includes(c.status);
+
+const isDocsPendingCase = (c) =>
+  !c.docsVerified &&
+  !c.appointmentLetter?.approved &&
+  ['Draft', 'In Progress', 'Documents Pending', 'Documents Submitted', 'Pending'].includes(c.status);
+
+const KPI_DEFINITIONS = [
+  {
+    key: 'ALL',
+    label: 'Total Onboarding',
+    sub: 'All cases',
+    cls: 'text-slate-900',
+    match: () => true,
+  },
+  {
+    key: 'KPI_PENDING_ONBOARDING',
+    label: 'Pending Onboarding',
+    sub: 'Active pipeline',
+    cls: 'text-brand-700',
+    match: (c) => !isJoiningConfirmedCase(c) && !isCancelledCase(c),
+  },
+  {
+    key: 'KPI_DOCS_PENDING',
+    label: 'Docs Pending',
+    sub: 'Awaiting verification',
+    cls: 'text-amber-700',
+    match: (c) => isDocsPendingCase(c),
+  },
+  {
+    key: 'KPI_LETTERS_PENDING',
+    label: 'Letters Pending',
+    sub: 'Needs HR letter',
+    cls: 'text-purple-700',
+    match: (c) => !c.appointmentLetter?.approved && !isJoiningConfirmedCase(c) && !isCancelledCase(c) && !isLetterSentOrLaterCase(c),
+  },
+  {
+    key: 'KPI_LETTERS_SENT',
+    label: 'Letters Sent',
+    sub: 'Dispatched via email',
+    cls: 'text-blue-700',
+    match: (c) => isLetterSentOrLaterCase(c) && !isCancelledCase(c),
+  },
+  {
+    key: 'KPI_ACCEPTANCE_PENDING',
+    label: 'Acceptance Pending',
+    sub: 'Awaiting e-Sign',
+    cls: 'text-orange-700',
+    match: (c) => ['Letter Sent', 'Invitation Sent', 'Acceptance Pending'].includes(c.status),
+  },
+  {
+    key: 'KPI_JOINING_CONFIRMED',
+    label: 'Joining Confirmed',
+    sub: 'Activated in 360',
+    cls: 'text-emerald-700',
+    match: (c) => isJoiningConfirmedCase(c),
+  },
+];
+
+function getCaseWorkflowStage(c) {
+  if (isJoiningConfirmedCase(c)) return 'JOINING_CONFIRMED';
+  if (c.status === 'Accepted') return 'ACCEPTED';
+  if (['Letter Sent', 'Invitation Sent', 'Acceptance Pending'].includes(c.status)) return 'ACCEPTANCE_PENDING';
+  if (!c.appointmentLetter?.approved && !isDocsPendingCase(c)) return 'LETTERS_PENDING';
+  if (!c.appointmentLetter?.approved) return 'DOCS_PENDING';
+  return 'LETTERS_PENDING';
+}
+
 export function OnboardingTrackingDashboard() {
   const { storeData, hrmStore, currentUser } = useAuth();
   const navigate = useNavigate();
+  const tableSectionRef = useRef(null);
 
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -46,17 +123,64 @@ export function OnboardingTrackingDashboard() {
     setTimeout(() => setToastMessage(null), 3800);
   };
 
-  // Filter cases
-  const filteredCases = cases.filter(c => {
-    const matchesStatus = statusFilter === 'ALL' || c.status === statusFilter;
-    const name = c.personal?.fullName || c.candidateInfo?.name || '';
-    const role = c.employment?.designation || c.candidateInfo?.jobTitle || '';
-    const email = c.personal?.personalEmail || c.candidateInfo?.email || '';
-    const matchesSearch = name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      role.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      email.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesStatus && matchesSearch;
-  });
+  const activeKpiDef = useMemo(
+    () => KPI_DEFINITIONS.find((k) => k.key === statusFilter) || null,
+    [statusFilter]
+  );
+
+  // Filter cases using the exact same KPI predicate when a KPI card is active
+  const filteredCases = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return cases.filter(c => {
+      const matchesStatus = activeKpiDef
+        ? activeKpiDef.match(c)
+        : (statusFilter === 'ALL' || c.status === statusFilter);
+      if (!matchesStatus) return false;
+      if (!q) return true;
+      const name = c.personal?.fullName || c.candidateInfo?.name || '';
+      const role = c.employment?.designation || c.candidateInfo?.jobTitle || '';
+      const email = c.personal?.personalEmail || c.candidateInfo?.email || '';
+      return (
+        name.toLowerCase().includes(q) ||
+        role.toLowerCase().includes(q) ||
+        email.toLowerCase().includes(q)
+      );
+    });
+  }, [cases, activeKpiDef, statusFilter, searchQuery]);
+
+  const handleKpiClick = (kpiKey) => {
+    setStatusFilter(kpiKey);
+    if (tableSectionRef.current) {
+      tableSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const handleVerifyAllDocs = (c) => {
+    try {
+      hrmStore.verifyAllOnboardingDocs(c.id, currentUser?.name || 'HR Admin', currentUser?.id || 'HR');
+      showToast(`Documents verified for ${c.personal?.fullName || c.candidateInfo?.name}. Moved to Letters Pending.`);
+    } catch (err) {
+      showToast(`Verification failed: ${err.message}`, 'error');
+    }
+  };
+
+  const handleGenerateAndSendLetter = (c) => {
+    try {
+      hrmStore.generateAndSendOfferLetter(c.id, currentUser?.name || 'HR Admin', currentUser?.id || 'HR');
+      showToast(`Offer / Appointment Letter sent to ${c.personal?.personalEmail || c.candidateInfo?.email || c.personal?.fullName}. Moved to Letters Sent / Acceptance Pending.`);
+    } catch (err) {
+      showToast(`Failed to send letter: ${err.message}`, 'error');
+    }
+  };
+
+  const handleMarkAccepted = (c) => {
+    try {
+      hrmStore.markOnboardingAccepted(c.id, currentUser?.name || 'HR Admin', currentUser?.id || 'HR');
+      showToast(`${c.personal?.fullName || c.candidateInfo?.name} marked as Accepted (Ready to Join).`);
+    } catch (err) {
+      showToast(`Failed to mark accepted: ${err.message}`, 'error');
+    }
+  };
 
   // Document Verification Action (Approve / Reject)
   const handleVerifyDoc = (caseId, docKey, status) => {
@@ -107,14 +231,14 @@ export function OnboardingTrackingDashboard() {
     }
   };
 
-  // 7 Enterprise Onboarding KPIs
-  const totalOnboardingCount = cases.length;
-  const pendingOnboardingCount = cases.filter(c => !['Joining Confirmed', 'Onboarding Completed', 'Completed', 'Cancelled', 'Declined'].includes(c.status)).length;
-  const docsPendingCount = cases.filter(c => ['Draft', 'In Progress', 'Documents Pending', 'Pending'].includes(c.status)).length;
-  const lettersPendingCount = cases.filter(c => !c.appointmentLetter?.approved && !['Joining Confirmed', 'Onboarding Completed', 'Completed', 'Cancelled'].includes(c.status)).length;
-  const lettersSentCount = cases.filter(c => c.emailTracking?.status === 'Sent' || ['Letter Sent', 'Invitation Sent', 'Acceptance Pending', 'Accepted'].includes(c.status)).length;
-  const acceptancePendingCount = cases.filter(c => ['Letter Sent', 'Invitation Sent', 'Acceptance Pending', 'Pending'].includes(c.status)).length;
-  const joiningConfirmedCount = cases.filter(c => ['Joining Confirmed', 'Onboarding Completed', 'Completed'].includes(c.status)).length;
+  // 7 Enterprise Onboarding KPIs — calculated with the exact same predicates used for table filtering
+  const kpiCards = useMemo(
+    () => KPI_DEFINITIONS.map((def) => ({
+      ...def,
+      val: cases.filter(def.match).length,
+    })),
+    [cases]
+  );
 
   // Department-wise summary
   const deptSummary = useMemo(() => {
@@ -189,29 +313,27 @@ export function OnboardingTrackingDashboard() {
         </div>
       </div>
 
-      {/* 7 Enterprise Onboarding KPI Cards */}
+      {/* 7 Enterprise Onboarding KPI Cards (Interactive Workflow Filters) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-        {[
-          { label: 'Total Onboarding', val: totalOnboardingCount, filter: 'ALL', sub: 'All cases', cls: 'text-slate-900' },
-          { label: 'Pending Onboarding', val: pendingOnboardingCount, filter: 'In Progress', sub: 'Active pipeline', cls: 'text-brand-700' },
-          { label: 'Docs Pending', val: docsPendingCount, filter: 'Documents Pending', sub: 'Awaiting uploads', cls: 'text-amber-700' },
-          { label: 'Letters Pending', val: lettersPendingCount, filter: 'Pending Approval', sub: 'Needs HR approval', cls: 'text-purple-700' },
-          { label: 'Letters Sent', val: lettersSentCount, filter: 'Letter Sent', sub: 'Dispatched via email', cls: 'text-blue-700' },
-          { label: 'Acceptance Pending', val: acceptancePendingCount, filter: 'Acceptance Pending', sub: 'Awaiting e-Sign', cls: 'text-orange-700' },
-          { label: 'Joining Confirmed', val: joiningConfirmedCount, filter: 'Joining Confirmed', sub: 'Activated in 360', cls: 'text-emerald-700' }
-        ].map(kpi => (
-          <div
-            key={kpi.label}
-            onClick={() => setStatusFilter(statusFilter === kpi.filter ? 'ALL' : kpi.filter)}
-            className={`p-3.5 rounded-xl border cursor-pointer transition ${
-              statusFilter === kpi.filter ? 'bg-slate-900 text-white border-slate-800 shadow-md' : 'bg-white border-slate-200 hover:border-slate-300'
-            }`}
-          >
-            <span className="text-[10px] font-bold uppercase tracking-wider opacity-70 block truncate">{kpi.label}</span>
-            <span className={`text-2xl font-black mt-0.5 block ${statusFilter === kpi.filter ? 'text-white' : kpi.cls}`}>{kpi.val}</span>
-            <span className="text-[10px] opacity-60 block mt-0.5 truncate">{kpi.sub}</span>
-          </div>
-        ))}
+        {kpiCards.map(kpi => {
+          const isActive = statusFilter === kpi.key;
+          return (
+            <button
+              type="button"
+              key={kpi.key}
+              onClick={() => handleKpiClick(kpi.key)}
+              className={`text-left p-3.5 rounded-xl border cursor-pointer transition ${
+                isActive
+                  ? 'bg-slate-900 text-white border-slate-800 shadow-md ring-2 ring-brand-500/40'
+                  : 'bg-white border-slate-200 hover:border-brand-300 hover:shadow-xs'
+              }`}
+            >
+              <span className="text-[10px] font-bold uppercase tracking-wider opacity-70 block truncate">{kpi.label}</span>
+              <span className={`text-2xl font-black mt-0.5 block ${isActive ? 'text-white' : kpi.cls}`}>{kpi.val}</span>
+              <span className="text-[10px] opacity-60 block mt-0.5 truncate">{kpi.sub}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Department Summary, Joining Timeline & Recent Activities */}
@@ -265,7 +387,7 @@ export function OnboardingTrackingDashboard() {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div ref={tableSectionRef} className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 scroll-mt-4">
         <div className="relative flex-1 max-w-md">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
           <input
@@ -277,18 +399,29 @@ export function OnboardingTrackingDashboard() {
           />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-slate-500 font-medium">Status Filter:</span>
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold bg-white text-slate-800"
           >
-            <option value="ALL">All Statuses ({cases.length})</option>
-            {ONBOARDING_STATUSES.map(st => (
-              <option key={st} value={st}>{st}</option>
-            ))}
+            <optgroup label="KPI Workflow Stages">
+              {kpiCards.map((k) => (
+                <option key={k.key} value={k.key}>
+                  {k.label} ({k.val})
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Exact Statuses">
+              {ONBOARDING_STATUSES.map(st => (
+                <option key={st} value={st}>{st}</option>
+              ))}
+            </optgroup>
           </select>
+          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700">
+            Showing {filteredCases.length}
+          </span>
         </div>
       </div>
 
@@ -309,6 +442,7 @@ export function OnboardingTrackingDashboard() {
                   <th className="py-3 px-4">Employee ID</th>
                   <th className="py-3 px-4">Date of Joining</th>
                   <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4">Pending Action</th>
                   <th className="py-3 px-4">Documents</th>
                   <th className="py-3 px-4">Signature</th>
                   <th className="py-3 px-4 text-right">Actions</th>
@@ -319,6 +453,9 @@ export function OnboardingTrackingDashboard() {
                   const uploadedDocsCount = Object.values(c.documents || {}).filter(d => d.uploaded).length;
                   const verifiedDocsCount = Object.values(c.documents || {}).filter(d => d.verified).length;
                   const totalDocs = Object.keys(c.documents || {}).length;
+                  const pendingDocsCount = Math.max(0, totalDocs - verifiedDocsCount);
+                  const workflowStage = getCaseWorkflowStage(c);
+                  const employeeProfileId = c.createdEmployeeId || c.employment?.employeeId;
 
                   return (
                     <tr key={c.id} className="hover:bg-slate-50/60 transition">
