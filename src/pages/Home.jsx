@@ -31,11 +31,13 @@ import {
   newJoinees, 
   employeeCelebrations as initialCelebrations 
 } from '../data/mockData';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 export function Home() {
   const { currentUser: authUser, storeData, hrmStore } = useAuth();
+  const location = useLocation();
+  const [accessDeniedMsg, setAccessDeniedMsg] = useState(() => location.state?.accessDenied || null);
   const activeUser = authUser || currentUser;
 
   // Reactively map celebrations from unified storeData.employeeEngagementPosts
@@ -265,6 +267,21 @@ export function Home() {
 
   return (
     <div className="space-y-6 animate-fade-in">
+      {accessDeniedMsg && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+            <span>{accessDeniedMsg}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAccessDeniedMsg(null)}
+            className="rounded p-1 text-rose-500 hover:bg-rose-100"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
       {/* Welcome Banner */}
       <div className="rounded-xl bg-brand-900 px-5 py-3.5 sm:px-6 sm:py-4 text-white shadow-xs border border-brand-800/80">
         <div className="flex items-center">
