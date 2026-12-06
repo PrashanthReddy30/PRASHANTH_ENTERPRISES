@@ -960,12 +960,14 @@ export function FinancePayrollManagement() {
                     <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
                       9-Step Processing Timeline
                     </h3>
-                    <button
-                      onClick={() => setShowWizardModal(true)}
-                      className="text-[11px] font-bold text-brand-600 hover:underline"
-                    >
-                      Open Wizard →
-                    </button>
+                    {!isReadOnlyAudit && (
+                      <button
+                        onClick={() => setShowWizardModal(true)}
+                        className="text-[11px] font-bold text-brand-600 hover:underline"
+                      >
+                        Open Wizard →
+                      </button>
+                    )}
                   </div>
                   <div className="space-y-2">
                     {WORKFLOW_STEPS.map((label, idx) => {
