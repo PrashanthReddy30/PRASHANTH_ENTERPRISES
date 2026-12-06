@@ -4443,6 +4443,98 @@ export class HrmDataEngine {
     return obCase;
   }
 
+  verifyAllOnboardingDocs(caseId, hrUserName = 'HR Admin', hrUserId = 'HR') {
+    const obCase = (this.data.onboardingCases || []).find(c => c.id === caseId);
+    if (!obCase) throw new Error('Onboarding case not found.');
+    const nowIso = new Date().toISOString();
+
+    if (obCase.documents && typeof obCase.documents === 'object') {
+      Object.keys(obCase.documents).forEach((k) => {
+        if (obCase.documents[k]) {
+          obCase.documents[k].verified = true;
+          obCase.documents[k].status = 'Verified';
+          obCase.documents[k].verifiedBy = hrUserName;
+          obCase.documents[k].verifiedAt = nowIso;
+        }
+      });
+    }
+    obCase.docsVerified = true;
+    obCase.status = 'Pending Approval';
+    obCase.updatedAt = nowIso;
+    if (!Array.isArray(obCase.timeline)) obCase.timeline = [];
+    obCase.timeline.unshift({
+      action: 'DOCS_VERIFIED',
+      by: hrUserName,
+      timestamp: nowIso,
+      note: `All onboarding documents verified by ${hrUserName}. Ready for Offer / Appointment Letter generation.`
+    });
+    this.logAudit('ONBOARDING_DOCS_VERIFIED', 'Onboarding', hrUserName, hrUserId, `Verified all documents for ${obCase.id}`);
+    this.saveData();
+    this._syncOnboardingRecord(obCase);
+    return obCase;
+  }
+
+  generateAndSendOfferLetter(caseId, hrUserName = 'HR Admin', hrUserId = 'HR') {
+    const obCase = (this.data.onboardingCases || []).find(c => c.id === caseId);
+    if (!obCase) throw new Error('Onboarding case not found.');
+    const nowIso = new Date().toISOString();
+    const recipient = obCase.personal?.personalEmail || obCase.candidateInfo?.email || '';
+
+    obCase.appointmentLetter = {
+      ...(obCase.appointmentLetter || {}),
+      approved: true,
+      approvedBy: hrUserName,
+      approvedAt: nowIso,
+      refNo: obCase.appointmentLetter?.refNo || `PE/HR/OL/${new Date().getFullYear()}/${obCase.id.slice(-4)}`
+    };
+    obCase.emailTracking = {
+      ...(obCase.emailTracking || {}),
+      status: 'Sent',
+      recipient,
+      sentBy: hrUserName,
+      sentAt: nowIso
+    };
+    obCase.status = 'Acceptance Pending';
+    obCase.updatedAt = nowIso;
+    if (!Array.isArray(obCase.timeline)) obCase.timeline = [];
+    obCase.timeline.unshift({
+      action: 'LETTER_SENT',
+      by: hrUserName,
+      timestamp: nowIso,
+      note: `Generated & sent Offer / Appointment Letter (${obCase.appointmentLetter.refNo}) to ${recipient || 'candidate'}.`
+    });
+    this.logAudit('ONBOARDING_LETTER_SENT', 'Onboarding', hrUserName, hrUserId, `Generated & sent offer letter for ${obCase.id}`);
+    this.saveData();
+    this._syncOnboardingRecord(obCase);
+    return obCase;
+  }
+
+  markOnboardingAccepted(caseId, hrUserName = 'HR Admin', hrUserId = 'HR') {
+    const obCase = (this.data.onboardingCases || []).find(c => c.id === caseId);
+    if (!obCase) throw new Error('Onboarding case not found.');
+    const nowIso = new Date().toISOString();
+
+    obCase.signatures = {
+      ...(obCase.signatures || {}),
+      employeeSignature: obCase.signatures?.employeeSignature || `Accepted (${obCase.personal?.fullName || obCase.candidateInfo?.name || 'Candidate'})`,
+      signedAt: obCase.signatures?.signedAt || nowIso,
+      verifiedBy: hrUserName
+    };
+    obCase.status = 'Accepted';
+    obCase.updatedAt = nowIso;
+    if (!Array.isArray(obCase.timeline)) obCase.timeline = [];
+    obCase.timeline.unshift({
+      action: 'OFFER_ACCEPTED',
+      by: hrUserName,
+      timestamp: nowIso,
+      note: `Offer accepted and signed. Candidate is Ready to Join & Activate in Employee 360.`
+    });
+    this.logAudit('ONBOARDING_OFFER_ACCEPTED', 'Onboarding', hrUserName, hrUserId, `Marked offer accepted for ${obCase.id}`);
+    this.saveData();
+    this._syncOnboardingRecord(obCase);
+    return obCase;
+  }
+
   completeOnboardingAndCreateEmployee(caseId, hrUserName = 'HR Admin', hrUserId = 'HR') {
     const obCase = (this.data.onboardingCases || []).find(c => c.id === caseId);
     if (!obCase) throw new Error('Onboarding case not found.');
