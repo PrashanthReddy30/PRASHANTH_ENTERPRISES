@@ -1,5 +1,4 @@
 import React, { useMemo, useRef, useState } from 'react';
-import * as XLSX from 'xlsx';
 import {
   X,
   Download,
@@ -11,12 +10,16 @@ import {
   Clock
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import {
+  downloadBulkImportTemplate,
+  parseAndValidateBulkWorkbook
+} from '../../services/bulkImportExcelService';
 
 export function BulkImportEmployeesDrawer({ isOpen, onClose, onSuccess }) {
   const { storeData, hrmStore, currentUser, permissions } = useAuth();
   const fileInputRef = useRef(null);
 
-  const [parsedRows, setParsedRows] = useState([]);
+  const [validationReport, setValidationReport] = useState(null);
   const [fileName, setFileName] = useState('');
   const [importResult, setImportResult] = useState(null);
   const [isImporting, setIsImporting] = useState(false);
@@ -51,82 +54,7 @@ export function BulkImportEmployeesDrawer({ isOpen, onClose, onSuccess }) {
   if (!isOpen) return null;
 
   const handleDownloadTemplate = () => {
-    const wb = XLSX.utils.book_new();
-    const branchSample = isMultiBranchAuthorized ? 'Hyderabad' : authorizedBranch;
-
-    const masterSheet = XLSX.utils.json_to_sheet([
-      {
-        'Employee ID': 'PE101',
-        'Full Name': 'Arjun Mehta',
-        'Official Email': 'arjun.mehta@prashanthenterprises.in',
-        Mobile: '+91 98480 55101',
-        Gender: 'Male',
-        'Date of Birth': '1994-08-12',
-        Designation: 'Senior Software Engineer',
-        Department: 'Information Technology',
-        Branch: branchSample,
-        'Date of Joining': '2026-12-01',
-        'Employment Type': 'Full-Time Permanent',
-        'Reporting Manager': 'Rajesh Kannan',
-        'Current Address': 'Madhapur, Hyderabad'
-      }
-    ]);
-
-    const salarySheet = XLSX.utils.json_to_sheet([
-      {
-        'Employee ID': 'PE101',
-        'Monthly Gross': 90000,
-        'Basic Salary': 36000,
-        HRA: 18000,
-        'Special Allowance': 36000,
-        'Employee PF': 1800,
-        ESIC: 0,
-        'Professional Tax': 200,
-        TDS: 4500
-      }
-    ]);
-
-    const bankSheet = XLSX.utils.json_to_sheet([
-      {
-        'Employee ID': 'PE101',
-        'Bank Name': 'HDFC Bank Ltd',
-        'Account Number': '5010048291101',
-        'IFSC Code': 'HDFC0001823',
-        'Branch Name': `${branchSample} Main Branch`,
-        'PAN Number': 'ABCDE1234F',
-        UAN: '100984920101',
-        'PF Number': 'AP/HYD/0091823/101',
-        'ESIC Number': ''
-      }
-    ]);
-
-    const payrollHistorySheet = XLSX.utils.json_to_sheet([
-      {
-        'Employee ID': 'PE101',
-        'Payroll Month': 'November 2026',
-        'Gross Earned': 90000,
-        'Total Deductions': 6500,
-        'Net Paid': 83500,
-        'Payment Date': '2026-11-30',
-        Status: 'Paid'
-      }
-    ]);
-
-    XLSX.utils.book_append_sheet(wb, masterSheet, '1_Employee_Master');
-    XLSX.utils.book_append_sheet(wb, salarySheet, '2_Salary_Finance');
-    XLSX.utils.book_append_sheet(wb, bankSheet, '3_Bank_Statutory');
-    XLSX.utils.book_append_sheet(wb, payrollHistorySheet, '4_Previous_Payroll_History');
-
-    XLSX.writeFile(wb, `Prashanth_Enterprises_Bulk_Import_Template_${branchSample}.xlsx`);
-  };
-
-  const getField = (row, keys) => {
-    for (const k of keys) {
-      if (row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== '') {
-        return String(row[k]).trim();
-      }
-    }
-    return '';
+    downloadBulkImportTemplate(isMultiBranchAuthorized ? 'Hyderabad' : authorizedBranch);
   };
 
   const handleFileChange = async (e) => {
@@ -137,124 +65,30 @@ export function BulkImportEmployeesDrawer({ isOpen, onClose, onSuccess }) {
 
     try {
       const buffer = await file.arrayBuffer();
-      const wb = XLSX.read(buffer, { type: 'array' });
-
-      const masterRows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]] || {}, { defval: '' });
-      const salarySheetName = wb.SheetNames.find((n) => n.toLowerCase().includes('salary')) || '';
-      const bankSheetName = wb.SheetNames.find((n) => n.toLowerCase().includes('bank')) || '';
-      const historySheetName = wb.SheetNames.find((n) => n.toLowerCase().includes('history') || n.toLowerCase().includes('payroll')) || '';
-
-      const salaryRows = salarySheetName ? XLSX.utils.sheet_to_json(wb.Sheets[salarySheetName], { defval: '' }) : [];
-      const bankRows = bankSheetName ? XLSX.utils.sheet_to_json(wb.Sheets[bankSheetName], { defval: '' }) : [];
-      const historyRows = historySheetName ? XLSX.utils.sheet_to_json(wb.Sheets[historySheetName], { defval: '' }) : [];
-
-      const salaryMap = new Map();
-      salaryRows.forEach((r) => {
-        const id = getField(r, ['Employee ID', 'employeeId', 'Emp ID', 'ID']).toUpperCase();
-        if (id) salaryMap.set(id, r);
+      const report = parseAndValidateBulkWorkbook(buffer, {
+        existingEmployeeIds,
+        isMultiBranchAuthorized,
+        authorizedBranch
       });
-
-      const bankMap = new Map();
-      bankRows.forEach((r) => {
-        const id = getField(r, ['Employee ID', 'employeeId', 'Emp ID', 'ID']).toUpperCase();
-        if (id) bankMap.set(id, r);
-      });
-
-      const historyMap = new Map();
-      historyRows.forEach((r) => {
-        const id = getField(r, ['Employee ID', 'employeeId', 'Emp ID', 'ID']).toUpperCase();
-        if (id) {
-          if (!historyMap.has(id)) historyMap.set(id, []);
-          historyMap.get(id).push({
-            month: getField(r, ['Payroll Month', 'Month', 'period']),
-            gross: Number(getField(r, ['Gross Earned', 'Gross', 'gross']) || 0),
-            deductions: Number(getField(r, ['Total Deductions', 'Deductions']) || 0),
-            net: Number(getField(r, ['Net Paid', 'Net', 'net']) || 0),
-            paymentDate: getField(r, ['Payment Date', 'Date']),
-            status: getField(r, ['Status']) || 'Paid'
-          });
-        }
-      });
-
-      const seenInFile = new Set();
-      const merged = masterRows.map((row, idx) => {
-        const empId = getField(row, ['Employee ID', 'employeeId', 'Emp ID', 'ID']);
-        const empKey = empId.toUpperCase();
-        const name = getField(row, ['Full Name', 'Name', 'fullName', 'name']);
-        const email = getField(row, ['Official Email', 'Email', 'email']);
-        const uploadedBranch = getField(row, ['Branch', 'branch', 'Hub']);
-
-        const sal = salaryMap.get(empKey) || row;
-        const bnk = bankMap.get(empKey) || row;
-        const hist = historyMap.get(empKey) || [];
-
-        const errors = [];
-        if (!empId) errors.push('Missing Employee ID');
-        if (!name) errors.push('Missing Name');
-        if (!email || !email.includes('@')) errors.push('Invalid Email');
-        if (empKey && existingEmployeeIds.has(empKey)) errors.push('Duplicate Employee ID (already exists)');
-        if (empKey && seenInFile.has(empKey)) errors.push('Duplicate Employee ID in file');
-        if (empKey) seenInFile.add(empKey);
-
-        const branchOverridden =
-          !isMultiBranchAuthorized &&
-          uploadedBranch &&
-          uploadedBranch.toLowerCase() !== authorizedBranch.toLowerCase();
-
-        return {
-          rowNum: idx + 1,
-          employeeId: empId,
-          name,
-          email,
-          phone: getField(row, ['Mobile', 'Phone', 'phone']),
-          gender: getField(row, ['Gender', 'gender']),
-          dob: getField(row, ['Date of Birth', 'DOB', 'dob']),
-          role: getField(row, ['Designation', 'Role', 'role']),
-          department: getField(row, ['Department', 'department']),
-          branch: isMultiBranchAuthorized ? (uploadedBranch || authorizedBranch) : authorizedBranch,
-          branchOverridden,
-          joiningDate: getField(row, ['Date of Joining', 'Joining Date', 'joiningDate']),
-          employmentType: getField(row, ['Employment Type', 'employmentType']),
-          managerName: getField(row, ['Reporting Manager', 'Manager', 'managerName']),
-          currentAddress: getField(row, ['Current Address', 'Address', 'currentAddress']),
-          gross: Number(getField(sal, ['Monthly Gross', 'Gross', 'gross']) || 0),
-          basic: Number(getField(sal, ['Basic Salary', 'Basic', 'basic']) || 0),
-          hra: Number(getField(sal, ['HRA', 'hra']) || 0),
-          specialAllowance: Number(getField(sal, ['Special Allowance', 'specialAllowance']) || 0),
-          pf: Number(getField(sal, ['Employee PF', 'PF', 'pf']) || 0),
-          esi: Number(getField(sal, ['ESIC', 'ESI', 'esi']) || 0),
-          pt: getField(sal, ['Professional Tax', 'PT', 'pt']),
-          tds: Number(getField(sal, ['TDS', 'tds']) || 0),
-          bankName: getField(bnk, ['Bank Name', 'bankName']),
-          accountNumber: getField(bnk, ['Account Number', 'accountNumber']),
-          ifscCode: getField(bnk, ['IFSC Code', 'ifscCode']),
-          bankBranchName: getField(bnk, ['Branch Name', 'bankBranchName']),
-          panNumber: getField(bnk, ['PAN Number', 'PAN', 'panNumber']),
-          uan: getField(bnk, ['UAN', 'uan']),
-          pfNumber: getField(bnk, ['PF Number', 'pfNumber']),
-          esicNumber: getField(bnk, ['ESIC Number', 'esicNumber']),
-          payrollHistory: hist,
-          isValid: errors.length === 0,
-          errors
-        };
-      });
-
-      setParsedRows(merged);
+      setValidationReport(report);
     } catch (err) {
       alert(`Failed to parse Excel/CSV file: ${err.message}`);
     }
   };
 
-  const validRows = parsedRows.filter((r) => r.isValid);
-  const invalidRows = parsedRows.filter((r) => !r.isValid);
+  const validRecords = validationReport?.records || [];
+  const canCommit =
+    validRecords.length > 0 &&
+    !validationReport?.hasBlockingErrors &&
+    !isImporting;
 
   const handleConfirmImport = () => {
-    if (validRows.length === 0 || isImporting) return;
+    if (!canCommit) return;
     setIsImporting(true);
     try {
-      const res = hrmStore.bulkImportEmployees(validRows, currentUser.id, currentUser.name);
+      const res = hrmStore.bulkImportEmployees(validRecords, currentUser.id, currentUser.name);
       setImportResult(res);
-      setParsedRows([]);
+      setValidationReport(null);
       setFileName('');
       if (onSuccess) onSuccess(res);
     } catch (err) {
@@ -269,16 +103,16 @@ export function BulkImportEmployeesDrawer({ isOpen, onClose, onSuccess }) {
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/50 animate-fade-in">
       <div className="flex-1" onClick={onClose} />
-      <div className="w-full max-w-4xl bg-white h-full shadow-2xl border-l border-slate-200 flex flex-col overflow-hidden">
+      <div className="w-full max-w-5xl bg-white h-full shadow-2xl border-l border-slate-200 flex flex-col overflow-hidden">
         {/* Drawer Header */}
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 bg-slate-50">
           <div>
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <FileSpreadsheet className="h-5 w-5 text-brand-600" />
-              <span>Bulk Import Employees</span>
+              <span>Bulk Import Employees (6-Sheet Employee &amp; Finance Workbook)</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Import employee master, salary &amp; finance, bank/statutory details, and previous payroll history matched by Employee ID.
+              Imports Employee Master, Salary Structure, Salary Deductions, Bank &amp; Statutory, Historical Payroll, and Tax &amp; Salary Revisions linked by Employee ID.
             </p>
           </div>
           <button
@@ -302,7 +136,7 @@ export function BulkImportEmployeesDrawer({ isOpen, onClose, onSuccess }) {
                 </span>
               ) : (
                 <span>
-                  <strong>Branch Security Lock ({authorizedBranch} Hub):</strong> All imported employee records are strictly assigned to <strong>{authorizedBranch}</strong>. Cross-branch values in uploaded files are blocked.
+                  <strong>Branch Security Lock ({authorizedBranch} Hub):</strong> All imported employee records are strictly locked to <strong>{authorizedBranch}</strong>. Cross-branch rows will be rejected during validation.
                 </span>
               )}
             </div>
@@ -311,9 +145,9 @@ export function BulkImportEmployeesDrawer({ isOpen, onClose, onSuccess }) {
           {/* Step 1 & 2: Download Template + Upload File */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-              <div className="text-xs font-bold text-slate-900">1. Download Employee Excel Template</div>
+              <div className="text-xs font-bold text-slate-900">1. Download Employee + Finance Excel Template</div>
               <p className="text-[11px] text-slate-500">
-                Multi-sheet workbook (`1_Employee_Master`, `2_Salary_Finance`, `3_Bank_Statutory`, `4_Previous_Payroll_History`) linked by Employee ID.
+                Includes <strong>Instructions</strong> + 6 worksheets: <em>Employee Master</em>, <em>Salary Structure</em>, <em>Salary Deductions</em>, <em>Bank and Statutory Details</em>, <em>Historical Payroll</em>, and <em>Tax and Salary Revision History</em>.
               </p>
               <button
                 type="button"
@@ -326,9 +160,9 @@ export function BulkImportEmployeesDrawer({ isOpen, onClose, onSuccess }) {
             </div>
 
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-              <div className="text-xs font-bold text-slate-900">2. Upload Excel / CSV File</div>
+              <div className="text-xs font-bold text-slate-900">2. Upload Completed Excel Workbook</div>
               <p className="text-[11px] text-slate-500">
-                Supports `.xlsx`, `.xls`, and `.csv` files. Validates duplicates, missing fields, and branch scope before import.
+                Validates all 6 worksheets in order, matches every row by <strong>Employee ID</strong>, checks duplicates/dates, and flags any unsupported sheets or columns.
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -337,9 +171,9 @@ export function BulkImportEmployeesDrawer({ isOpen, onClose, onSuccess }) {
                   className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 px-3.5 py-2 text-xs font-semibold text-white shadow-2xs"
                 >
                   <Upload className="h-4 w-4" />
-                  <span>Select Excel / CSV File</span>
+                  <span>Select Excel File (.xlsx)</span>
                 </button>
-                {fileName && <span className="text-[11px] font-mono text-slate-600 truncate max-w-[180px]">{fileName}</span>}
+                {fileName && <span className="text-[11px] font-mono text-slate-600 truncate max-w-[200px]">{fileName}</span>}
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -353,102 +187,132 @@ export function BulkImportEmployeesDrawer({ isOpen, onClose, onSuccess }) {
 
           {/* Import Result Banner */}
           {importResult && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900 space-y-1">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900">
               <div className="flex items-center gap-2 font-bold">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                 <span>
-                  Import Complete: {importResult.importedCount} employee(s) imported into {importResult.historyEntry.branchScope}
-                  {importResult.skippedCount > 0 ? ` (${importResult.skippedCount} skipped)` : ''}.
+                  Import Complete: {importResult.importedCount} employee(s) + linked Finance, Bank, and Historical Payroll data imported into {importResult.historyEntry.branchScope}.
                 </span>
               </div>
             </div>
           )}
 
-          {/* Validation & Preview Table */}
-          {parsedRows.length > 0 && (
-            <div className="space-y-3">
+          {/* Sheet-Wise Validation Results & Preview */}
+          {validationReport && (
+            <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                  <span className="rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-slate-700">
-                    Total: {parsedRows.length}
-                  </span>
-                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-emerald-700">
-                    Valid: {validRows.length}
-                  </span>
-                  {invalidRows.length > 0 && (
-                    <span className="rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-rose-700">
-                      Duplicates / Errors: {invalidRows.length}
-                    </span>
-                  )}
+                <div className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                  Sheet-Wise Validation Results
                 </div>
-
                 <button
                   type="button"
-                  disabled={validRows.length === 0 || isImporting}
+                  disabled={!canCommit}
                   onClick={handleConfirmImport}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 px-4 py-2 text-xs font-semibold text-white shadow-xs"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2 text-xs font-semibold text-white shadow-xs"
                 >
                   <CheckCircle2 className="h-4 w-4" />
-                  <span>{isImporting ? 'Importing...' : `Confirm & Import (${validRows.length})`}</span>
+                  <span>
+                    {isImporting ? 'Importing...' : `Confirm & Import (${validRecords.length} Employees)`}
+                  </span>
                 </button>
               </div>
 
-              <div className="overflow-x-auto rounded-xl border border-slate-200">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-[10px] font-bold uppercase text-slate-600">
-                      <th className="py-2 px-3">Emp ID</th>
-                      <th className="py-2 px-3">Name &amp; Email</th>
-                      <th className="py-2 px-3">Branch &amp; Dept</th>
-                      <th className="py-2 px-3">Monthly Gross</th>
-                      <th className="py-2 px-3">Bank / PAN</th>
-                      <th className="py-2 px-3">History</th>
-                      <th className="py-2 px-3">Validation</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {parsedRows.map((row) => (
-                      <tr key={row.rowNum} className={row.isValid ? 'bg-white' : 'bg-rose-50/40'}>
-                        <td className="py-2 px-3 font-mono font-bold text-slate-900">{row.employeeId || '—'}</td>
-                        <td className="py-2 px-3">
-                          <div className="font-semibold text-slate-900">{row.name || '—'}</div>
-                          <div className="text-[11px] text-slate-500">{row.email || '—'}</div>
-                        </td>
-                        <td className="py-2 px-3">
-                          <div className="font-medium text-slate-800">{row.branch}</div>
-                          <div className="text-[10px] text-slate-500">{row.department || 'Operations'}</div>
-                          {row.branchOverridden && (
-                            <span className="inline-block mt-0.5 rounded bg-amber-100 px-1.5 py-0.2 text-[9px] font-bold text-amber-800">
-                              Enforced to {authorizedBranch}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-2 px-3 font-mono font-semibold text-slate-800">
-                          {row.gross > 0 ? `₹${row.gross.toLocaleString('en-IN')}` : '—'}
-                        </td>
-                        <td className="py-2 px-3 text-[11px] text-slate-600">
-                          <div>{row.bankName || '—'}</div>
-                          <div className="font-mono text-[10px]">{row.panNumber || '—'}</div>
-                        </td>
-                        <td className="py-2 px-3 text-[11px] text-slate-600">
-                          {row.payrollHistory.length} slip(s)
-                        </td>
-                        <td className="py-2 px-3">
-                          {row.isValid ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                              <CheckCircle2 className="h-3 w-3" /> Ready
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2 py-0.5 text-[10px] font-bold text-rose-700">
-                              <AlertCircle className="h-3 w-3" /> {row.errors.join(', ')}
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              {/* Unsupported Sheets / Columns Alert */}
+              {(validationReport.unsupportedSheets.length > 0 ||
+                Object.keys(validationReport.unsupportedColumns).length > 0) && (
+                <div className="rounded-xl border border-rose-300 bg-rose-50 p-3.5 text-xs text-rose-800 space-y-1">
+                  <div className="font-bold flex items-center gap-1.5">
+                    <AlertCircle className="h-4 w-4 text-rose-600" />
+                    <span>Unsupported Worksheets or Columns Detected (Batch Blocked)</span>
+                  </div>
+                  {validationReport.unsupportedSheets.length > 0 && (
+                    <p>Unsupported sheets: {validationReport.unsupportedSheets.join(', ')}</p>
+                  )}
+                  {Object.entries(validationReport.unsupportedColumns).map(([sName, cols]) => (
+                    <p key={sName}>
+                      <strong>{sName}</strong> unsupported columns: {cols.join(', ')}
+                    </p>
+                  ))}
+                </div>
+              )}
+
+              {/* 6-Sheet Status Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {validationReport.sheetResults.map((s) => (
+                  <div
+                    key={s.sheetName}
+                    className={`rounded-xl border p-3 text-xs space-y-1.5 ${
+                      s.errors.length > 0 ? 'border-rose-200 bg-rose-50/40' : 'border-emerald-200 bg-emerald-50/40'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-900 truncate">{s.sheetName}</span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          s.errors.length > 0 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'
+                        }`}
+                      >
+                        {s.errors.length > 0 ? `${s.errors.length} Error(s)` : `${s.validRows}/${s.totalRows} Valid`}
+                      </span>
+                    </div>
+                    {s.errors.length > 0 && (
+                      <ul className="space-y-0.5 text-[11px] text-rose-700 max-h-24 overflow-y-auto">
+                        {s.errors.map((err, idx) => (
+                          <li key={idx}>
+                            Row {err.row} ({err.employeeId}): {err.message}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ))}
               </div>
+
+              {/* Matched Employee Preview Table */}
+              {validRecords.length > 0 && (
+                <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50 text-[10px] font-bold uppercase text-slate-600">
+                        <th className="py-2 px-3">Emp ID</th>
+                        <th className="py-2 px-3">Employee Master</th>
+                        <th className="py-2 px-3">Salary Structure</th>
+                        <th className="py-2 px-3">Deductions / Net</th>
+                        <th className="py-2 px-3">Bank / PAN</th>
+                        <th className="py-2 px-3">History &amp; Revisions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {validRecords.map((rec) => {
+                        const sal = rec.salaryStructures[0];
+                        const ded = rec.salaryDeductions;
+                        return (
+                          <tr key={rec.employeeId} className="bg-white">
+                            <td className="py-2 px-3 font-mono font-bold text-slate-900">{rec.employeeId}</td>
+                            <td className="py-2 px-3">
+                              <div className="font-semibold text-slate-900">{rec.name}</div>
+                              <div className="text-[11px] text-slate-500">{rec.branch} • {rec.department}</div>
+                            </td>
+                            <td className="py-2 px-3 font-mono text-[11px]">
+                              {sal ? `Gross: ₹${(sal.gross ?? 0).toLocaleString('en-IN')} (${sal.effectiveDate || 'Active'})` : '—'}
+                            </td>
+                            <td className="py-2 px-3 font-mono text-[11px]">
+                              {ded ? `Ded: ₹${(ded.totalDeductions ?? 0).toLocaleString('en-IN')} • Net: ₹${(ded.net ?? 0).toLocaleString('en-IN')}` : '—'}
+                            </td>
+                            <td className="py-2 px-3 text-[11px]">
+                              <div>{rec.bankStatutory?.bankName || '—'}</div>
+                              <div className="font-mono text-[10px] text-slate-500">{rec.bankStatutory?.panNumber || '—'}</div>
+                            </td>
+                            <td className="py-2 px-3 text-[11px] text-slate-600">
+                              {rec.payrollHistory.length} payroll • {rec.taxAndRevisions.length} revision(s)
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
 

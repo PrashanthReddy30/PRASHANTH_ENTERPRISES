@@ -1345,17 +1345,34 @@ export function Employee360Profile({ employeeId: propEmployeeId, onBack: propOnB
                   Published Monthly Payslips
                 </h4>
                 <div className="space-y-2">
-                  {['October 2026', 'September 2026', 'August 2026'].map((period) => (
-                    <div key={period} className="flex items-center justify-between rounded-xl border border-slate-200 p-3 bg-slate-50/50">
+                  {(Array.isArray(employee.payrollHistory) && employee.payrollHistory.length > 0
+                    ? employee.payrollHistory.map((h, idx) => ({
+                        key: h.payslipReference || `${h.month}-${h.year}-${idx}`,
+                        period: `${h.month} ${h.year}`,
+                        gross: h.gross ?? 0,
+                        net: h.net ?? 0,
+                        meta: `${h.paymentStatus || 'Paid'}${h.paymentDate ? ` • ${h.paymentDate}` : ''}${h.payslipReference ? ` • ${h.payslipReference}` : ''}`
+                      }))
+                    : ['October 2026', 'September 2026', 'August 2026'].map((period) => ({
+                        key: period,
+                        period,
+                        gross: employeeSalary.gross || 0,
+                        net: employeeSalary.net || 0,
+                        meta: 'Disbursed'
+                      }))
+                  ).map((item) => (
+                    <div key={item.key} className="flex items-center justify-between rounded-xl border border-slate-200 p-3 bg-slate-50/50">
                       <div className="flex items-center gap-2.5">
                         <FileText className="h-4 w-4 text-brand-600" />
                         <div>
-                          <p className="text-xs font-bold text-slate-900">{employee.name} — Payslip {period}</p>
-                          <p className="text-[11px] text-slate-500 font-mono">Gross: ₹{employeeSalary.gross?.toLocaleString()} • Net: ₹{employeeSalary.net?.toLocaleString()}</p>
+                          <p className="text-xs font-bold text-slate-900">{employee.name} — Payslip {item.period}</p>
+                          <p className="text-[11px] text-slate-500 font-mono">
+                            Gross: ₹{Number(item.gross).toLocaleString()} • Net: ₹{Number(item.net).toLocaleString()} • {item.meta}
+                          </p>
                         </div>
                       </div>
                       <button
-                        onClick={() => showToast(`Downloaded payslip for ${period}`)}
+                        onClick={() => showToast(`Downloaded payslip for ${item.period}`)}
                         className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-2xs"
                       >
                         <Download className="h-3 w-3 text-slate-500" />
