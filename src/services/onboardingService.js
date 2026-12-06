@@ -67,44 +67,113 @@ export function generateAppointmentLetterRef(caseData) {
   return `PE/HR/APPT/${yr}/${empId}`;
 }
 
+export const DEFAULT_SALARY_RULES = {
+  basicPct: 40,
+  hraPct: 20,
+  employeePfPct: 12,
+  employerPfPct: 12,
+  pfWageCap: 15000,
+  pfCapped: true,
+  esicThreshold: 21000,
+  esicEmployeePct: 0.75,
+  esicEmployerPct: 3.25,
+  ptRule: 'slab', // 'slab' | 'fixed'
+  ptFixedAmount: 200
+};
+
+export const MAIN_ONBOARDING_LETTERS = [
+  { key: 'appointmentLetter', code: 'APPOINTMENT_LETTER', title: '1. Appointment Letter', desc: 'Terms, probation, notice period, and full compensation structure' },
+  { key: 'nda', code: 'NDA', title: '2. Non-Disclosure Agreement (NDA)', desc: 'Company proprietary data, client protection & 3-year confidentiality' },
+  { key: 'codeOfConduct', code: 'CODE_OF_CONDUCT', title: '3. Code of Conduct & POSH Policy', desc: 'Office timings, biometric punches, IT safety & zero tolerance harassment' },
+  { key: 'assetAllocation', code: 'ASSET_ALLOCATION', title: '4. Asset Allocation & Handover Letter', desc: 'Hardware details, serial numbers, RFID access card, return terms' },
+  { key: 'joiningReport', code: 'JOINING_REPORT', title: '5. Joining Letter & Official Report', desc: 'Official joining report signed by employee and VP People Operations' }
+];
+
+export function downloadLetterPrintPdf(title, documentText) {
+  const win = window.open('', '_blank', 'width=900,height=700');
+  if (!win) {
+    window.print();
+    return;
+  }
+  const safeHtml = String(documentText || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  win.document.write(`<!doctype html><html><head><title>${title}</title><style>
+    body { font-family: Georgia, 'Times New Roman', serif; margin: 36px; color: #0f172a; line-height: 1.6; font-size: 13px; white-space: pre-wrap; }
+    @media print { body { margin: 20px; } }
+  </style></head><body>${safeHtml}</body></html>`);
+  win.document.close();
+  win.focus();
+  setTimeout(() => win.print(), 250);
+}
+
 /**
- * Calculates complete Indian corporate CTC breakup with statutory deductions.
- * ESIC is mandatory if Monthly Gross <= ₹21,000.
+ * Calculates complete Indian corporate CTC breakup with configurable rules and manual overrides.
+ * ESIC is mandatory if Monthly Gross <= esicThreshold (default ₹21,000).
  */
-export function calculateSalaryBreakup(annualCtcInput) {
+export function calculateSalaryBreakup(annualCtcInput, rulesInput = DEFAULT_SALARY_RULES, overridesInput = {}) {
+  const rules = { ...DEFAULT_SALARY_RULES, ...(rulesInput || {}) };
+  const overrides = { ...(overridesInput || {}) };
+
+  const hasOverride = (key) =>
+    overrides[key] !== undefined &&
+    overrides[key] !== null &&
+    overrides[key] !== '' &&
+    !Number.isNaN(Number(overrides[key]));
+
   const annualCtc = Math.max(0, Number(annualCtcInput) || 0);
-  const monthlyGross = Math.round(annualCtc / 12);
+  const monthlyGross = hasOverride('monthlyGross')
+    ? Math.max(0, Math.round(Number(overrides.monthlyGross)))
+    : Math.round(annualCtc / 12);
 
-  // Typical Indian IT/Corporate Structure:
-  // Basic: 40% of Gross
-  // HRA: 20% of Gross
-  // Conveyance: ₹1,600/month or 5%
-  // Special Allowance: Remaining balancing figure
-  const basic = Math.round(monthlyGross * 0.40);
-  const hra = Math.round(monthlyGross * 0.20);
-  const conveyance = monthlyGross > 20000 ? 1600 : 800;
-  
-  // Provident Fund: 12% of Basic (statutory cap on ₹15,000 basic = ₹1,800, or actual 12%)
-  const pfBasicBase = Math.min(basic, 15000);
-  const employeePf = basic > 0 ? Math.round(pfBasicBase * 0.12) : 0;
-  const employerPf = employeePf;
+  const basic = hasOverride('basicSalary')
+    ? Math.max(0, Math.round(Number(overrides.basicSalary)))
+    : Math.round(monthlyGross * ((Number(rules.basicPct) || 0) / 100));
 
-  // ESIC: Applicable only if monthly gross <= ₹21,000
-  const esiEligible = monthlyGross > 0 && monthlyGross <= 21000;
-  const esiEmployee = esiEligible ? Math.round(monthlyGross * 0.0075) : 0; // 0.75%
-  const esiEmployer = esiEligible ? Math.round(monthlyGross * 0.0325) : 0; // 3.25%
+  const hra = hasOverride('hra')
+    ? Math.max(0, Math.round(Number(overrides.hra)))
+    : Math.round(monthlyGross * ((Number(rules.hraPct) || 0) / 100));
 
-  // Professional Tax (Standard Telangana / Maharashtra slab ~ ₹200)
-  const professionalTax = monthlyGross > 15000 ? 200 : monthlyGross > 10000 ? 150 : 0;
+  const conveyance = monthlyGross > 20000 ? 1600 : monthlyGross > 0 ? 800 : 0;
 
-  // Special Allowance & Other Allowances
+  const pfWageCap = Number(rules.pfWageCap) || 15000;
+  const pfBasicBase = rules.pfCapped ? Math.min(basic, pfWageCap) : basic;
+  const employeePf = hasOverride('employeePf')
+    ? Math.max(0, Math.round(Number(overrides.employeePf)))
+    : (basic > 0 ? Math.round(pfBasicBase * ((Number(rules.employeePfPct) || 0) / 100)) : 0);
+
+  const employerPf = hasOverride('employerPf')
+    ? Math.max(0, Math.round(Number(overrides.employerPf)))
+    : (basic > 0 ? Math.round(pfBasicBase * ((Number(rules.employerPfPct) || 0) / 100)) : 0);
+
+  const esicThreshold = Number(rules.esicThreshold) || 21000;
+  const esiEligible = monthlyGross > 0 && monthlyGross <= esicThreshold;
+  const esiEmployee = hasOverride('esiEmployee')
+    ? Math.max(0, Math.round(Number(overrides.esiEmployee)))
+    : (esiEligible ? Math.round(monthlyGross * ((Number(rules.esicEmployeePct) || 0) / 100)) : 0);
+
+  const esiEmployer = esiEligible
+    ? Math.round(monthlyGross * ((Number(rules.esicEmployerPct) || 0) / 100))
+    : 0;
+
+  const professionalTax = hasOverride('professionalTax')
+    ? Math.max(0, Math.round(Number(overrides.professionalTax)))
+    : rules.ptRule === 'fixed'
+      ? (monthlyGross > 0 ? Math.max(0, Math.round(Number(rules.ptFixedAmount) || 0)) : 0)
+      : (monthlyGross > 15000 ? 200 : monthlyGross > 10000 ? 150 : 0);
+
   const coreEarnings = basic + hra + conveyance;
-  const specialAllowance = Math.max(0, monthlyGross - coreEarnings);
+  const specialAllowance = hasOverride('specialAllowance')
+    ? Math.max(0, Math.round(Number(overrides.specialAllowance)))
+    : Math.max(0, monthlyGross - coreEarnings);
   const otherAllowances = 0;
 
-  // Net Take Home Salary = Monthly Gross - (Employee PF + ESI + PT)
   const totalDeductions = employeePf + esiEmployee + professionalTax;
   const netSalary = Math.max(0, monthlyGross - totalDeductions);
+  const totalEarnings = basic + hra + conveyance + specialAllowance + otherAllowances;
+  const annualBreakupTotal = monthlyGross * 12;
+  const ctcVariance = annualCtc > 0 ? annualBreakupTotal - annualCtc : 0;
 
   return {
     annualCtc,
@@ -122,6 +191,11 @@ export function calculateSalaryBreakup(annualCtcInput) {
     professionalTax,
     totalDeductions,
     netSalary,
+    totalEarnings,
+    annualBreakupTotal,
+    ctcVariance,
+    rules,
+    overrides,
     paymentFrequency: 'Monthly'
   };
 }
