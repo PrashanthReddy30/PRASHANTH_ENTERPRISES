@@ -1747,38 +1747,217 @@ export function NewEmployeeOnboarding() {
             </div>
 
             {/* Group 1: Main Employment Letters */}
-            <div className="space-y-3">
-              <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                A. Main Employment Letters (Mandatory)
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {[
-                  { key: 'appointmentLetter', code: 'APPOINTMENT_LETTER', title: '1. Appointment Letter', desc: 'Terms, probation, notice period, and full compensation structure' },
-                  { key: 'nda', code: 'NDA', title: '2. Non-Disclosure Agreement (NDA)', desc: 'Company proprietary data, client protection & 3-year confidentiality' },
-                  { key: 'codeOfConduct', code: 'CODE_OF_CONDUCT', title: '3. Code of Conduct & POSH Policy', desc: 'Office timings, biometric punches, IT safety & zero tolerance harassment' },
-                  { key: 'assetAllocation', code: 'ASSET_ALLOCATION', title: '4. Asset Allocation & Handover Letter', desc: 'Hardware details, serial numbers, RFID access card, return terms' },
-                  { key: 'joiningReport', code: 'JOINING_REPORT', title: '5. Joining Letter & Official Report', desc: 'Official joining report signed by employee and VP People Operations' }
-                ].map(item => (
-                  <div key={item.key} className="p-4 bg-slate-50 rounded-xl border border-slate-200 flex items-start justify-between gap-3">
-                    <div>
-                      <div className="text-xs font-bold text-slate-900">{item.title}</div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">{item.desc}</div>
-                      <button
-                        onClick={() => {
-                          setSelectedDocForPreview(item.code);
-                          setActiveTab('preview');
-                        }}
-                        className="mt-2 text-xs font-semibold text-brand-600 hover:text-brand-800 flex items-center gap-1"
-                      >
-                        <Eye className="w-3.5 h-3.5" /> Preview Populated Letter
-                      </button>
+            <div className="space-y-4">
+              {(() => {
+                const sentCount = MAIN_ONBOARDING_LETTERS.filter(l => getLetterStatus(l.key) === 'Sent').length;
+                const nextPending = getNextPendingLetter(lastSentLetterKey) || getNextPendingLetter();
+                const selectedItem = MAIN_ONBOARDING_LETTERS.find(l => l.key === selectedLetterKey) || MAIN_ONBOARDING_LETTERS[0];
+                const remainingCount = MAIN_ONBOARDING_LETTERS.length - sentCount;
+
+                return (
+                  <>
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                      <div>
+                        <div className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                          A. Main Employment Letters ({sentCount} / {MAIN_ONBOARDING_LETTERS.length} Sent)
+                        </div>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          Recipient: <span className="font-semibold text-slate-800">{onboardingCase.personal?.personalEmail || 'Not set (enter in Employee Information)'}</span>
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {nextPending && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedLetterKey(nextPending.key);
+                              setSelectedDocForPreview(nextPending.code);
+                              showToast(`Selected next pending letter: ${nextPending.title}`);
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-brand-50 hover:bg-brand-100 border border-brand-200 px-3 py-1.5 text-xs font-semibold text-brand-700 transition"
+                          >
+                            <span>Next Pending Letter</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          disabled={Boolean(sendingLetterKey)}
+                          onClick={() => handleSendSingleLetter(selectedItem)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 px-3 py-1.5 text-xs font-semibold text-white transition"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          <span>Send Selected Letter</span>
+                        </button>
+
+                        {remainingCount > 0 && (
+                          <button
+                            type="button"
+                            disabled={Boolean(sendingLetterKey)}
+                            onClick={() => setConfirmBulkSend(true)}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 px-3 py-1.5 text-xs font-semibold text-white transition"
+                          >
+                            <Mail className="w-3.5 h-3.5" />
+                            <span>Send All Remaining ({remainingCount})</span>
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={handleDownloadAllDocuments}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Download All Documents</span>
+                        </button>
+                      </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800">
-                      Mandatory
-                    </span>
-                  </div>
-                ))}
-              </div>
+
+                    {confirmBulkSend && (
+                      <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-start gap-2 text-xs text-amber-900">
+                          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                          <div>
+                            <span className="font-bold">Confirm Bulk Dispatch:</span> Send all {remainingCount} remaining letter(s) to{' '}
+                            <span className="font-semibold">{onboardingCase.personal?.personalEmail || 'the registered email'}</span>?
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            disabled={Boolean(sendingLetterKey)}
+                            onClick={handleSendAllRemainingLetters}
+                            className="px-3 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-semibold"
+                          >
+                            Confirm &amp; Send All
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmBulkSend(false)}
+                            className="px-3 py-1.5 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-amber-900 text-xs font-semibold"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {MAIN_ONBOARDING_LETTERS.map((item) => {
+                        const status = getLetterStatus(item.key);
+                        const cfg = onboardingCase.lettersConfig?.[item.key] || {};
+                        const isSelected = selectedLetterKey === item.key;
+                        const isExpanded = expandedSentStatusKey === item.key;
+                        const isSending = sendingLetterKey === item.key || sendingLetterKey === 'ALL';
+
+                        const statusStyles = {
+                          Sent: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                          'Ready to Send': 'bg-blue-50 text-blue-700 border-blue-200',
+                          Failed: 'bg-rose-50 text-rose-700 border-rose-200',
+                          Pending: 'bg-amber-50 text-amber-800 border-amber-200'
+                        }[status] || 'bg-slate-100 text-slate-700 border-slate-200';
+
+                        return (
+                          <div
+                            key={item.key}
+                            onClick={() => setSelectedLetterKey(item.key)}
+                            className={`p-4 rounded-xl border transition cursor-pointer flex flex-col justify-between gap-3 ${
+                              isSelected
+                                ? 'bg-white border-brand-500 ring-1 ring-brand-500/20 shadow-xs'
+                                : 'bg-slate-50 border-slate-200 hover:bg-white'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-slate-900">{item.title}</div>
+                                <div className="text-[11px] text-slate-500 mt-0.5">{item.desc}</div>
+                                {status === 'Sent' && cfg.sentAt && (
+                                  <div className="mt-1.5 text-[11px] font-medium text-emerald-700">
+                                    Sent: {new Date(cfg.sentAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                                  </div>
+                                )}
+                              </div>
+                              <span className={`shrink-0 px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${statusStyles}`}>
+                                {status}
+                              </span>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/70">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedLetterKey(item.key);
+                                  setSelectedDocForPreview(item.code);
+                                  setActiveTab('preview');
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700"
+                              >
+                                <Eye className="w-3.5 h-3.5 text-brand-600" /> Preview Letter
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDownloadLetterPdf(item);
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700"
+                              >
+                                <Download className="w-3.5 h-3.5 text-slate-600" /> Download PDF
+                              </button>
+
+                              <button
+                                type="button"
+                                disabled={isSending}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedLetterKey(item.key);
+                                  handleSendSingleLetter(item);
+                                }}
+                                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-50 ${
+                                  status === 'Sent'
+                                    ? 'border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100'
+                                    : 'bg-brand-600 hover:bg-brand-700 text-white'
+                                }`}
+                              >
+                                {status === 'Sent' ? <RefreshCw className="w-3 h-3" /> : <Send className="w-3 h-3" />}
+                                <span>{isSending ? 'Sending...' : status === 'Sent' ? 'Resend Letter' : 'Send Letter'}</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setExpandedSentStatusKey(isExpanded ? null : item.key);
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600"
+                              >
+                                <FileCheck className="w-3.5 h-3.5" /> View Sent Status
+                              </button>
+                            </div>
+
+                            {isExpanded && (
+                              <div
+                                onClick={(e) => e.stopPropagation()}
+                                className="rounded-lg border border-slate-200 bg-white p-2.5 text-[11px] text-slate-600 space-y-1"
+                              >
+                                <div><span className="font-semibold text-slate-800">Status:</span> {status}</div>
+                                <div><span className="font-semibold text-slate-800">Recipient:</span> {cfg.sentTo || onboardingCase.personal?.personalEmail || 'Not set'}</div>
+                                <div><span className="font-semibold text-slate-800">Sent At:</span> {cfg.sentAt ? new Date(cfg.sentAt).toLocaleString('en-IN') : 'Not yet sent'}</div>
+                                {cfg.deliveryId && <div><span className="font-semibold text-slate-800">Delivery ID:</span> <span className="font-mono">{cfg.deliveryId}</span></div>}
+                                {cfg.lastError && <div className="text-rose-600"><span className="font-semibold">Error:</span> {cfg.lastError}</div>}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                );
+              })()}
             </div>
 
             {/* Group 2: Role-Specific Agreements */}
@@ -2076,8 +2255,14 @@ export function NewEmployeeOnboarding() {
 
           <button
             onClick={() => {
+              const errMsg = validateRequiredOnboardingInfo();
+              if (errMsg) {
+                showToast(errMsg, 'error');
+                return;
+              }
+              handleSaveDraft();
               setActiveTab('preview');
-              showToast('Documents generated with live employee data!');
+              showToast('Documents generated with live employee & salary details!');
             }}
             className="px-4 py-2 bg-purple-50 hover:bg-purple-100 text-purple-700 font-semibold text-xs rounded-xl border border-purple-200 flex items-center gap-1.5 transition active:scale-95"
           >
