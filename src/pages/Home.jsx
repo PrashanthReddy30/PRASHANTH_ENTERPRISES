@@ -266,15 +266,12 @@ export function Home() {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Welcome Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-brand-900 via-brand-800 to-indigo-900 px-5 py-3.5 sm:px-6 sm:py-4 text-white shadow-md">
-        <div className="relative z-10 flex items-center">
-          <h1 className="text-lg sm:text-xl font-extrabold tracking-tight leading-snug">
+      <div className="rounded-xl bg-brand-900 px-5 py-3.5 sm:px-6 sm:py-4 text-white shadow-xs border border-brand-800/80">
+        <div className="flex items-center">
+          <h1 className="text-lg sm:text-xl font-bold tracking-tight leading-snug">
             Good morning, {activeUser?.name || 'Prashanth Reddy'}!
           </h1>
         </div>
-
-        {/* Subtle decorative flare */}
-        <div className="absolute -right-8 -bottom-8 h-28 w-28 rounded-full bg-brand-500/20 blur-2xl pointer-events-none" />
       </div>
 
       {/* ======================================================== */}
