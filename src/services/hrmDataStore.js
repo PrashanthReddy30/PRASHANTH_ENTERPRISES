@@ -2173,6 +2173,9 @@ export class HrmDataEngine {
     }
 
     if (actionType === 'UPDATE_EMPLOYEE') {
+      if (targetDetails?.isSelfService && targetDetails?.employee?.id === actorId) {
+        return true;
+      }
       if (isNone(meVal)) {
         this.logTamperAttempt(actorId, roleTier, actionType, `Role ${roleTier} has no employee management privileges (me: None)`);
         throw new Error('Access Denied: Your role is not authorized to edit employee records.');
@@ -2603,11 +2606,11 @@ export class HrmDataEngine {
   }
 
   // --- 360° Profile Operations ---
-  updateEmployeePersonal(id, personalData, hrUserId, hrUserName) {
+  updateEmployeePersonal(id, personalData, hrUserId, hrUserName, options = {}) {
     const emp = this.data.employees.find(e => e.id === id || e.employeeId === id);
     if (!emp) throw new Error('Employee not found.');
     if (hrUserId) {
-      this.validateActionAuthorization('UPDATE_EMPLOYEE', hrUserId, { employee: emp, updates: personalData });
+      this.validateActionAuthorization('UPDATE_EMPLOYEE', hrUserId, { employee: emp, updates: personalData, isSelfService: Boolean(options.isSelfService) });
     }
     emp.personal = { ...emp.personal, ...personalData };
     if (personalData.fullName) emp.name = personalData.fullName;

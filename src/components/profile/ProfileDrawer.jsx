@@ -172,8 +172,8 @@ export function ProfileDrawer({ isOpen, onClose }) {
     {
       icon: User,
       label: 'My Profile',
-      description: 'Basic employee information',
-      href: '/me',
+      description: 'Personal info, employment, documents & reviews',
+      href: '/profile',
       color: 'text-brand-600'
     },
     {

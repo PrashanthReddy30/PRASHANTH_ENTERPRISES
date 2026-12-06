@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 // 8 Core Employee Self-Service (ESS) Modules (Preserved)
 import Home from './pages/Home';
 import Me from './pages/Me';
+import MyProfile from './pages/MyProfile';
 import Inbox from './pages/Inbox';
 import MyTeam from './pages/MyTeam';
 import Org from './pages/Org';
@@ -68,6 +69,7 @@ export function App() {
             <Route path="home" element={<Home />} />
             <Route path="dashboard" element={<Navigate to="/home" replace />} />
             <Route path="me" element={<Me />} />
+            <Route path="profile" element={<MyProfile />} />
             <Route path="inbox" element={<Inbox />} />
             <Route path="team" element={<MyTeam />} />
             <Route path="org" element={<Org />} />
