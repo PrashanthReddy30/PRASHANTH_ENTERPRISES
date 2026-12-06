@@ -2589,6 +2589,156 @@ export class HrmDataEngine {
     return normalizedEmployee;
   }
 
+  bulkImportEmployees(records = [], actorId, actorName) {
+    if (!Array.isArray(records) || records.length === 0) {
+      throw new Error('No valid employee records provided for import.');
+    }
+
+    const actor = this.data.employees.find(e => e.id === actorId || e.employeeId === actorId);
+    const actorRole = actorId === 'PE000'
+      ? 'Global Admin'
+      : (actor?.roleTier || actor?.systemRole || 'Employee');
+    const isMultiBranchAuthorized =
+      actorId === 'PE000' ||
+      actorRole === 'Global Admin' ||
+      actorRole === 'Central HR' ||
+      actorRole === 'HR Admin';
+
+    const authorizedBranch = actor?.branchScope && actor.branchScope !== 'All Hubs' && actor.branchScope !== 'Company-Wide'
+      ? actor.branchScope
+      : (actor?.branch || 'Hyderabad');
+    const authorizedBranchId = authorizedBranch === 'Chennai' ? 'CHE' : authorizedBranch === 'Mumbai' ? 'MUM' : 'HYD';
+
+    if (!this.data.salaryStructures) this.data.salaryStructures = {};
+    if (!this.data.bulkImportHistory) this.data.bulkImportHistory = [];
+
+    const existingIds = new Set(
+      this.data.employees.flatMap(e => [
+        String(e.id || '').toUpperCase(),
+        String(e.employeeId || '').toUpperCase()
+      ]).filter(Boolean)
+    );
+
+    const importedEmployees = [];
+    const errors = [];
+
+    records.forEach((rec, idx) => {
+      const empId = String(rec.employeeId || '').trim();
+      const fullName = String(rec.name || '').trim();
+      const email = String(rec.email || '').trim();
+
+      if (!empId || !fullName || !email) {
+        errors.push({ row: idx + 1, employeeId: empId || 'N/A', reason: 'Missing required Employee ID, Name, or Email.' });
+        return;
+      }
+
+      if (existingIds.has(empId.toUpperCase())) {
+        errors.push({ row: idx + 1, employeeId: empId, reason: 'Duplicate Employee ID already exists.' });
+        return;
+      }
+
+      // Enforce Branch-Level Security: Branch HR cannot override branch via uploaded Excel
+      const targetBranch = isMultiBranchAuthorized
+        ? (String(rec.branch || '').trim() || authorizedBranch)
+        : authorizedBranch;
+      const targetBranchId = targetBranch.toLowerCase().includes('chennai')
+        ? 'CHE'
+        : targetBranch.toLowerCase().includes('mumbai')
+          ? 'MUM'
+          : (isMultiBranchAuthorized ? 'HYD' : authorizedBranchId);
+
+      const newEmp = {
+        id: empId,
+        employeeId: empId,
+        name: fullName,
+        email,
+        phone: String(rec.phone || '').trim() || 'Not Provided',
+        role: String(rec.role || '').trim() || 'Executive',
+        systemRole: 'Employee',
+        roleTier: 'Employee',
+        department: String(rec.department || '').trim() || 'Operations',
+        branch: targetBranch,
+        branchId: targetBranchId,
+        managerName: String(rec.managerName || '').trim() || 'Reporting Manager',
+        joiningDate: String(rec.joiningDate || '').trim() || new Date().toISOString().split('T')[0],
+        dob: String(rec.dob || '').trim() || '',
+        gender: String(rec.gender || '').trim() || 'Male',
+        status: 'Active',
+        employmentType: String(rec.employmentType || '').trim() || 'Full-Time Permanent',
+        panNumber: String(rec.panNumber || '').trim() || '',
+        pfNumber: String(rec.pfNumber || '').trim() || '',
+        uan: String(rec.uan || '').trim() || '',
+        esicNumber: String(rec.esicNumber || '').trim() || '',
+        personal: {
+          fullName,
+          mobile: String(rec.phone || '').trim(),
+          personalEmail: email,
+          dob: String(rec.dob || '').trim(),
+          gender: String(rec.gender || '').trim() || 'Male',
+          currentAddress: String(rec.currentAddress || '').trim()
+        },
+        bankDetails: {
+          bankName: String(rec.bankName || '').trim(),
+          accountNumber: String(rec.accountNumber || '').trim(),
+          ifscCode: String(rec.ifscCode || '').trim(),
+          branchName: String(rec.bankBranchName || '').trim()
+        },
+        payrollHistory: Array.isArray(rec.payrollHistory) ? rec.payrollHistory : [],
+        documents: []
+      };
+
+      this.normalizeEmployee360(newEmp);
+      this.data.employees.unshift(newEmp);
+      existingIds.add(empId.toUpperCase());
+
+      const gross = Number(rec.gross || 0);
+      if (gross > 0 || Number(rec.basic || 0) > 0) {
+        const basic = Number(rec.basic) || Math.round(gross * 0.4);
+        const hra = Number(rec.hra) || Math.round(gross * 0.2);
+        const specialAllowance = Number(rec.specialAllowance) || Math.max(0, gross - basic - hra);
+        const pf = Number(rec.pf) || Math.round(Math.min(basic, 15000) * 0.12);
+        const esi = Number(rec.esi) || (gross > 0 && gross <= 21000 ? Math.round(gross * 0.0075) : 0);
+        const pt = rec.pt !== undefined && rec.pt !== '' ? Number(rec.pt) : (gross > 15000 ? 200 : 0);
+        const tds = Number(rec.tds || 0);
+        const net = Math.max(0, gross - pf - esi - pt - tds);
+        this.data.salaryStructures[newEmp.id] = {
+          basic, hra, specialAllowance, pf, esi, pt, tds, gross, net
+        };
+      }
+
+      importedEmployees.push(newEmp);
+      this.syncDocToFirebase('employees', newEmp.id, newEmp);
+    });
+
+    const historyEntry = {
+      id: `IMP-${Date.now()}`,
+      timestamp: new Date().toISOString(),
+      importedBy: actorName || actor?.name || 'HR Admin',
+      branchScope: isMultiBranchAuthorized ? 'Multi-Hub' : `${authorizedBranch} (${authorizedBranchId})`,
+      totalRows: records.length,
+      importedCount: importedEmployees.length,
+      skippedCount: errors.length
+    };
+    this.data.bulkImportHistory.unshift(historyEntry);
+
+    this.logAudit(
+      'BULK_EMPLOYEES_IMPORTED',
+      'Employee Master',
+      actorName || 'HR Admin',
+      actorId,
+      `Bulk imported ${importedEmployees.length} employee(s) into ${historyEntry.branchScope} (${errors.length} skipped).`
+    );
+    this.saveData();
+
+    return {
+      importedCount: importedEmployees.length,
+      skippedCount: errors.length,
+      errors,
+      importedEmployees,
+      historyEntry
+    };
+  }
+
   updateEmployee(id, updates, hrUserId, hrUserName) {
     const emp = this.data.employees.find(e => e.id === id || e.employeeId === id);
     if (!emp) throw new Error('Employee not found.');

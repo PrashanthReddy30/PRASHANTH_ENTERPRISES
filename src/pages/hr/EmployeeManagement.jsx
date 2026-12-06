@@ -18,11 +18,13 @@ import {
   ShieldCheck, 
   UserCheck, 
   Briefcase,
-  AlertCircle
+  AlertCircle,
+  Upload
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { Employee360Profile } from './Employee360Profile';
+import { BulkImportEmployeesDrawer } from '../../components/hr/BulkImportEmployeesDrawer';
 
 export function EmployeeManagement() {
   const { storeData, hrmStore, currentUser, permissions } = useAuth();
@@ -35,8 +37,9 @@ export function EmployeeManagement() {
   const [deptFilter, setDeptFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   
-  // Modals
+  // Modals & Drawers
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showBulkImportDrawer, setShowBulkImportDrawer] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
@@ -218,6 +221,13 @@ export function EmployeeManagement() {
                 >
                   <UserPlus className="h-4 w-4" />
                   <span>Onboard New Employee</span>
+                </button>
+                <button
+                  onClick={() => setShowBulkImportDrawer(true)}
+                  className="flex items-center justify-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-4 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-100 transition"
+                >
+                  <Upload className="h-4 w-4" />
+                  <span>Bulk Import Employees</span>
                 </button>
               </>
             )}
@@ -714,6 +724,12 @@ export function EmployeeManagement() {
           </div>
         </div>
       )}
+      {/* Bulk Import Employees Drawer */}
+      <BulkImportEmployeesDrawer
+        isOpen={showBulkImportDrawer}
+        onClose={() => setShowBulkImportDrawer(false)}
+        onSuccess={(res) => showToast(`Successfully imported ${res.importedCount} employee(s).`)}
+      />
     </div>
   );
 }
