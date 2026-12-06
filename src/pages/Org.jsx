@@ -385,7 +385,7 @@ export function Org() {
       {/* Tab 1: Employees */}
       {activeTab === 'employees' && (
         <div className="space-y-4 animate-fade-in">
-          {/* Subtabs: Directory vs Tree */}
+          {/* Subtabs: Directory vs Tree + Live Count Pill */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex bg-slate-100 p-1 rounded-xl self-start">
               <button
@@ -405,65 +405,69 @@ export function Org() {
                 Organization Tree
               </button>
             </div>
+
             <div className="flex items-center gap-2">
-              {!isAllBranchesScope && (
-                <span className="rounded-full bg-brand-50 border border-brand-200 px-2.5 py-0.5 text-[11px] font-semibold text-brand-700">
-                  {userOwnBranch} Hub Scope
-                </span>
-              )}
-              <span className="text-xs text-slate-600 font-semibold">
-                {filteredDirectoryEmployees.length} Members Listed
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 border border-brand-200 px-3 py-1 text-xs font-bold text-brand-700">
+                <Users className="h-3.5 w-3.5 text-brand-600" />
+                <span>{liveCountBadgeText}</span>
               </span>
+            </div>
+          </div>
+
+          {/* Shared Responsive Filter Bar: Search + Place (All 3 Hubs) + Department + Live Count */}
+          <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs grid grid-cols-1 sm:grid-cols-2 lg:flex lg:items-center gap-3">
+            <div className="relative sm:col-span-2 lg:flex-1">
+              <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Search by Name, Employee ID, Email, or Designation..."
+                value={dirSearch}
+                onChange={(e) => setDirSearch(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-8 pr-3 text-xs font-medium text-slate-800 outline-none focus:border-brand-500 focus:bg-white"
+              />
+            </div>
+
+            <div className="relative lg:w-52">
+              <MapPin className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-brand-600" />
+              <select
+                value={placeFilter}
+                onChange={(e) => {
+                  setPlaceFilter(e.target.value);
+                  setDeptFilter('ALL');
+                }}
+                aria-label="Filter by Place"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-8 pr-3 text-xs font-semibold text-slate-700 outline-none focus:border-brand-500 focus:bg-white"
+              >
+                {PLACE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="lg:w-56">
+              <select
+                value={activeDeptFilter}
+                onChange={(e) => setDeptFilter(e.target.value)}
+                aria-label="Filter by Department"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-brand-500 focus:bg-white"
+              >
+                <option value="ALL">All Departments ({departmentOptions.length})</option>
+                {departmentOptions.map((dept) => (
+                  <option key={dept} value={dept}>{dept}</option>
+                ))}
+              </select>
             </div>
           </div>
 
           {employeeSubTab === 'directory' ? (
             <div className="space-y-4">
-              {/* Search, Department & Branch Filters */}
-              <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <div className={`relative ${isAllBranchesScope ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
-                  <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
-                  <input
-                    type="text"
-                    placeholder="Search by Name, Employee ID, Email, or Designation..."
-                    value={dirSearch}
-                    onChange={(e) => setDirSearch(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs font-medium text-slate-800 outline-none focus:border-brand-500 focus:bg-white"
-                  />
-                </div>
-
-                <select
-                  value={deptFilter}
-                  onChange={(e) => setDeptFilter(e.target.value)}
-                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-brand-500"
-                >
-                  <option value="ALL">All Departments ({departmentOptions.length})</option>
-                  {departmentOptions.map((dept) => (
-                    <option key={dept} value={dept}>{dept}</option>
-                  ))}
-                </select>
-
-                {isAllBranchesScope && (
-                  <select
-                    value={branchFilter}
-                    onChange={(e) => setBranchFilter(e.target.value)}
-                    className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-brand-500"
-                  >
-                    <option value="ALL">All Branches ({branchOptions.length})</option>
-                    {branchOptions.map((b) => (
-                      <option key={b} value={b}>{b} Hub</option>
-                    ))}
-                  </select>
-                )}
-              </div>
-
-              {filteredDirectoryEmployees.length === 0 ? (
+              {filteredEmployees.length === 0 ? (
                 <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-xs text-slate-500">
                   No employees match your current search or filter criteria.
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {filteredDirectoryEmployees.map((emp) => (
+                  {filteredEmployees.map((emp) => (
                     <div key={emp.id || emp.employeeId} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs hover:border-brand-200 transition">
                       <div className="flex items-center gap-3">
                         <OrgAvatar emp={emp} sizeClass="h-12 w-12 text-xs" />
@@ -482,8 +486,11 @@ export function Org() {
                       </div>
                       <div className="mt-3 pt-3 border-t border-slate-100 space-y-1 text-xs text-slate-600">
                         <p className="truncate">📧 {emp.email || 'N/A'}</p>
-                        <p className="truncate">📞 {emp.phone || emp.personal?.mobile || 'N/A'}</p>
-                        <p className="truncate">📍 {emp.branch || 'Hyderabad'} Hub</p>
+                        <p className="truncate">📞 {emp.phone || 'N/A'}</p>
+                        <p className="truncate">📍 {formatPlaceLabel(normalizeBranch(emp.branch) || normalizeBranch(emp.workLocation))} Hub</p>
+                        {(emp.reportingManager || emp.managerName) && (
+                          <p className="truncate text-slate-500">👤 Reports to: {emp.reportingManager || emp.managerName}</p>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -496,19 +503,11 @@ export function Org() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
                 <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <Network className="h-4 w-4 text-brand-600" />
-                  <span>Prashanth Enterprises Live Organizational Hierarchy ({scopedEmployees.length})</span>
+                  <span>
+                    Prashanth Enterprises Live Organizational Hierarchy ({selectedPlaceLabel}: {filteredEmployees.length})
+                  </span>
                 </h3>
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative w-full sm:w-64">
-                    <Search className="absolute left-3 top-2 h-3.5 w-3.5 text-slate-400" />
-                    <input
-                      type="text"
-                      placeholder="Search tree (name, ID, manager)..."
-                      value={treeSearch}
-                      onChange={(e) => setTreeSearch(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-brand-500 focus:bg-white"
-                    />
-                  </div>
                   <button
                     type="button"
                     onClick={() => setAllTreeExpanded(true)}
@@ -528,7 +527,7 @@ export function Org() {
 
               {orgTreeRoots.length === 0 ? (
                 <div className="py-10 text-center text-xs text-slate-500">
-                  No active employees found in Firestore for this scope.
+                  No active employees found in Firestore for this selection.
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -539,7 +538,7 @@ export function Org() {
                       depth={0}
                       expandedMap={expandedNodes}
                       toggleNode={toggleTreeNode}
-                      searchTerm={treeSearch}
+                      searchTerm={dirSearch}
                     />
                   ))}
                 </div>
