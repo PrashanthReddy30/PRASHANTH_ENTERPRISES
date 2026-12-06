@@ -2190,9 +2190,9 @@ export class HrmDataEngine {
     }
 
     if (actionType === 'PROCESS_PAYROLL' || actionType === 'APPROVE_PAYROLL') {
-      if (payVal !== 'Full Process' && payVal !== 'Full Audit') {
+      if (payVal !== 'Full' && payVal !== 'Branch Wise' && payVal !== 'Full Process' && payVal !== 'Full Audit') {
         this.logTamperAttempt(actorId, roleTier, actionType, `Role ${roleTier} attempted payroll processing/approval with unauthorized permission level (${payVal})`);
-        throw new Error('Access Denied: Full Process or Full Audit permission required to process or finalize payroll.');
+        throw new Error('Access Denied: Full, Branch Wise, Full Process, or Full Audit permission required to process or finalize payroll.');
       }
       return true;
     }
