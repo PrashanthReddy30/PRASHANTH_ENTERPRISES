@@ -29,9 +29,61 @@ import { useAuth } from '../../context/AuthContext';
 export function PayrollManagement() {
   const { storeData, hrmStore, currentUser, permissions } = useAuth();
 
-  // Active Tab
-  const [activeTab, setActiveTab] = useState('runs'); 
-  const [selectedRun, setSelectedRun] = useState(storeData.payrollRuns[0] || null);
+  // Active Tab & Dynamic Rolling Month/Year Period Selector (Defaults to current active month)
+  const [activeTab, setActiveTab] = useState('runs');
+  const periodOptions = useMemo(() => {
+    const now = new Date();
+    const opts = [];
+    const seen = new Set();
+    for (let offset = 0; offset < 12; offset++) {
+      const d = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+      const yr = d.getFullYear();
+      const mo = d.getMonth() + 1;
+      const key = `${yr}-${String(mo).padStart(2, '0')}`;
+      seen.add(key);
+      opts.push({
+        key,
+        runId: `PR-${key}`,
+        label: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+        shortLabel: d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
+        year: yr,
+        month: mo
+      });
+    }
+    (storeData.payrollRuns || []).forEach((r) => {
+      const key = `${r.year}-${String(r.month).padStart(2, '0')}`;
+      if (!seen.has(key) && r.year && r.month) {
+        seen.add(key);
+        const d = new Date(r.year, r.month - 1, 1);
+        opts.push({
+          key,
+          runId: r.id,
+          label: r.period || d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+          shortLabel: d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
+          year: r.year,
+          month: r.month
+        });
+      }
+    });
+    return opts;
+  }, [storeData.payrollRuns]);
+
+  const [selectedPeriodKey, setSelectedPeriodKey] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  });
+  const selectedPeriodObj = useMemo(
+    () => periodOptions.find((p) => p.key === selectedPeriodKey) || periodOptions[0],
+    [periodOptions, selectedPeriodKey]
+  );
+
+  const selectedRun = useMemo(() => {
+    const found = (storeData.payrollRuns || []).find(
+      (r) => r.id === selectedPeriodObj?.runId || (r.year === selectedPeriodObj?.year && r.month === selectedPeriodObj?.month)
+    );
+    return found || null;
+  }, [storeData.payrollRuns, selectedPeriodObj]);
+
   const [toastMessage, setToastMessage] = useState(null);
 
   // Branch Scoping & Payroll Access Setup (100% Live Role Matrix - Zero Hardcoded Fallbacks)
@@ -117,8 +169,9 @@ export function PayrollManagement() {
   const handleGeneratePreview = (periodLabel, year, month) => {
     try {
       const run = hrmStore.processPayrollRun(periodLabel, year, month, currentUser.id, currentUser.name);
-      setSelectedRun(run);
-      showToast(`Payroll calculation generated for ${periodLabel}. Gross: ₹${(isBranchLocked ? branchMetrics.gross : run.totalGross).toLocaleString()}`);
+      const key = `${year}-${String(month).padStart(2, '0')}`;
+      setSelectedPeriodKey(key);
+      showToast(`Payroll calculation generated for ${periodLabel}. Gross: ₹${(isBranchLocked || activeBranch !== 'ALL' ? branchMetrics.gross : run.totalGross).toLocaleString()}`);
     } catch (err) {
       alert(`Payroll calculation failed: ${err.message}`);
     }
@@ -128,7 +181,6 @@ export function PayrollManagement() {
   const handleApprovePayroll = (runId) => {
     try {
       const approved = hrmStore.approvePayrollRun(runId, currentUser.id, currentUser.name);
-      setSelectedRun({ ...approved });
       showToast(`Payroll finalized and payslips published for ${approved.period}!`);
     } catch (err) {
       alert(`Approval failed: ${err.message}`);
@@ -207,6 +259,21 @@ export function PayrollManagement() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            {/* Payroll Period Month/Year Selector */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-slate-500">Period:</span>
+              <select
+                value={selectedPeriodObj?.key || ''}
+                onChange={(e) => setSelectedPeriodKey(e.target.value)}
+                aria-label="Payroll Period Month"
+                className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-2xs outline-none focus:border-brand-500"
+              >
+                {periodOptions.map((p) => (
+                  <option key={p.key} value={p.key}>{p.label}</option>
+                ))}
+              </select>
+            </div>
+
             {/* Hub Switcher: Locked to assigned branch when Branch-Scoped; switchable for Full / All-Hub Audit */}
             <div className="flex items-center gap-1.5">
               <span className="text-xs font-semibold text-slate-500">Hub:</span>
@@ -235,11 +302,13 @@ export function PayrollManagement() {
 
             {canExecuteProcess ? (
               <button
-                onClick={() => handleGeneratePreview('November 2026', 2026, 11)}
+                onClick={() => handleGeneratePreview(selectedPeriodObj.label, selectedPeriodObj.year, selectedPeriodObj.month)}
                 className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 transition"
               >
                 <Play className="h-4 w-4" />
-                <span>Run Nov 2026 Payroll {isBranchLocked ? `(${userBranch})` : activeBranch !== 'ALL' ? `(${activeBranch})` : ''}</span>
+                <span>
+                  Run {selectedPeriodObj.shortLabel} Payroll ({isBranchLocked ? userBranch : activeBranch === 'ALL' ? 'All Hubs' : activeBranch})
+                </span>
               </button>
             ) : (
               <div className="flex items-center gap-1.5 rounded-xl bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs font-bold text-amber-800">
@@ -281,37 +350,73 @@ export function PayrollManagement() {
       </div>
 
       {/* TAB 1: PAYROLL RUNS */}
-      {activeTab === 'runs' && selectedRun && (
+      {activeTab === 'runs' && (() => {
+        const displayRun = selectedRun || {
+          id: selectedPeriodObj.runId,
+          period: selectedPeriodObj.label,
+          year: selectedPeriodObj.year,
+          month: selectedPeriodObj.month,
+          status: 'Not Generated',
+          approvedBy: null,
+          approvedAt: null,
+          totalEmployees: branchMetrics.count,
+          totalGross: branchMetrics.gross,
+          totalDeductions: branchMetrics.deductions,
+          totalNet: branchMetrics.net,
+          branchBreakdown: storeData.payrollRuns?.[0]?.branchBreakdown || {}
+        };
+        const branchTargetLabel = isBranchLocked ? userBranch : activeBranch === 'ALL' ? 'All Hubs' : activeBranch;
+
+        return (
         <div className="space-y-6">
           {/* Selected Run Overview Hero */}
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
               <div>
                 <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                  selectedRun.status === 'Finalized' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                  displayRun.status === 'Finalized'
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : displayRun.status === 'Not Generated'
+                      ? 'bg-slate-100 text-slate-700'
+                      : 'bg-amber-100 text-amber-800'
                 }`}>
-                  {selectedRun.status}
+                  {displayRun.status}
                 </span>
                 <h2 className="text-lg font-bold text-slate-900 mt-1">
-                  Payroll Period: {selectedRun.period}
+                  Payroll Period: {displayRun.period}
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
                   {isBranchLocked || activeBranch !== 'ALL' ? (
                     <span><strong>{branchMetrics.count}</strong> Active Personnel in <strong>{activeBranch} Hub</strong> (PE-{userBranchId})</span>
                   ) : (
-                    <span><strong>{selectedRun.totalEmployees}</strong> Active Personnel Included Across All 3 Hubs</span>
+                    <span><strong>{displayRun.totalEmployees}</strong> Active Personnel Included Across All 3 Hubs</span>
                   )}
                 </p>
               </div>
 
-              {selectedRun.status !== 'Finalized' ? (
+              {displayRun.status === 'Not Generated' ? (
                 canExecuteProcess ? (
                   <button
-                    onClick={() => handleApprovePayroll(selectedRun.id)}
+                    onClick={() => handleGeneratePreview(selectedPeriodObj.label, selectedPeriodObj.year, selectedPeriodObj.month)}
+                    className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 transition"
+                  >
+                    <Play className="h-4 w-4" />
+                    <span>Run {selectedPeriodObj.shortLabel} Payroll ({branchTargetLabel})</span>
+                  </button>
+                ) : (
+                  <span className="text-xs font-semibold text-slate-500 bg-slate-100 border border-slate-200 rounded-xl px-3 py-1.5 flex items-center gap-1">
+                    <Clock className="h-3.5 w-3.5 text-slate-400" />
+                    <span>Pending Payroll Generation</span>
+                  </span>
+                )
+              ) : displayRun.status !== 'Finalized' ? (
+                canExecuteProcess ? (
+                  <button
+                    onClick={() => handleApprovePayroll(displayRun.id)}
                     className="flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-700 transition"
                   >
                     <FileCheck className="h-4 w-4" />
-                    <span>Authorize & Finalize Payroll {isBranchLocked ? `(${userBranch})` : ''}</span>
+                    <span>Authorize &amp; Finalize Payroll ({branchTargetLabel})</span>
                   </button>
                 ) : (
                   <span className="text-xs font-semibold text-slate-500 bg-slate-100 border border-slate-200 rounded-xl px-3 py-1.5 flex items-center gap-1">
@@ -323,9 +428,9 @@ export function PayrollManagement() {
                 <div className="text-right">
                   <span className="flex items-center gap-1 text-xs font-bold text-emerald-600">
                     <CheckCircle2 className="h-4 w-4" />
-                    Finalized by {selectedRun.approvedBy}
+                    Finalized by {displayRun.approvedBy}
                   </span>
-                  <p className="text-[10px] text-slate-400 mt-0.5">{selectedRun.approvedAt}</p>
+                  <p className="text-[10px] text-slate-400 mt-0.5">{displayRun.approvedAt}</p>
                 </div>
               )}
             </div>
@@ -334,30 +439,30 @@ export function PayrollManagement() {
             <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
                 <p className="text-xs font-semibold text-slate-500">
-                  Total Gross Earnings {isBranchLocked ? `(${userBranch})` : ''}
+                  Total Gross Earnings {isBranchLocked ? `(${userBranch})` : activeBranch !== 'ALL' ? `(${activeBranch})` : ''}
                 </p>
                 <p className="text-2xl font-bold text-slate-900 mt-1">
-                  ₹ {(isBranchLocked || activeBranch !== 'ALL' ? branchMetrics.gross : selectedRun.totalGross).toLocaleString()}
+                  ₹ {(isBranchLocked || activeBranch !== 'ALL' ? branchMetrics.gross : displayRun.totalGross).toLocaleString()}
                 </p>
                 <p className="text-[11px] text-slate-400 mt-1">Basic + HRA + Special Allowances</p>
               </div>
 
               <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
                 <p className="text-xs font-semibold text-slate-500">
-                  Statutory Deductions {isBranchLocked ? `(${userBranch})` : ''}
+                  Statutory Deductions {isBranchLocked ? `(${userBranch})` : activeBranch !== 'ALL' ? `(${activeBranch})` : ''}
                 </p>
                 <p className="text-2xl font-bold text-rose-600 mt-1">
-                  ₹ {(isBranchLocked || activeBranch !== 'ALL' ? branchMetrics.deductions : selectedRun.totalDeductions).toLocaleString()}
+                  ₹ {(isBranchLocked || activeBranch !== 'ALL' ? branchMetrics.deductions : displayRun.totalDeductions).toLocaleString()}
                 </p>
                 <p className="text-[11px] text-slate-400 mt-1">EPF (12%) + PT (₹200) + TDS</p>
               </div>
 
               <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
                 <p className="text-xs font-semibold text-slate-500">
-                  Total Net Disbursed {isBranchLocked ? `(${userBranch})` : ''}
+                  Total Net Disbursed {isBranchLocked ? `(${userBranch})` : activeBranch !== 'ALL' ? `(${activeBranch})` : ''}
                 </p>
                 <p className="text-2xl font-bold text-emerald-600 mt-1">
-                  ₹ {(isBranchLocked || activeBranch !== 'ALL' ? branchMetrics.net : selectedRun.totalNet).toLocaleString()}
+                  ₹ {(isBranchLocked || activeBranch !== 'ALL' ? branchMetrics.net : displayRun.totalNet).toLocaleString()}
                 </p>
                 <p className="text-[11px] text-emerald-700 font-medium mt-1">Direct Bank Payout Pushed</p>
               </div>
@@ -369,7 +474,7 @@ export function PayrollManagement() {
                 {isBranchLocked ? `${userBranch} Hub Disbursal Allocation` : 'Branch-Wise Disbursal Distribution'}
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {Object.entries(selectedRun.branchBreakdown || {}).map(([bKey, bData]) => {
+                {Object.entries(displayRun.branchBreakdown || {}).map(([bKey, bData]) => {
                   const bName = bKey === 'HYD' ? 'Hyderabad' : bKey === 'CHE' ? 'Chennai' : 'Mumbai';
                   // If locked to branch, only show the user's branch!
                   if (isBranchLocked && bName.toLowerCase() !== userBranch.toLowerCase()) {
@@ -462,7 +567,7 @@ export function PayrollManagement() {
                       </td>
                       <td className="py-3 px-4 text-right">
                         <button
-                          onClick={() => setSelectedRun(run)}
+                          onClick={() => setSelectedPeriodKey(`${run.year}-${String(run.month).padStart(2, '0')}`)}
                           className="text-xs font-semibold text-brand-600 hover:underline"
                         >
                           Inspect Details &rarr;
@@ -475,7 +580,8 @@ export function PayrollManagement() {
             </table>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* TAB 2: SALARY MASTER & CTC BREAKDOWN */}
       {activeTab === 'structures' && (
@@ -587,7 +693,7 @@ export function PayrollManagement() {
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <p className="text-xs font-bold text-slate-900">{emp.name} — Payslip October 2026</p>
+                          <p className="text-xs font-bold text-slate-900">{emp.name} — Payslip {selectedPeriodObj?.label || 'Current Month'}</p>
                           <span className="rounded bg-slate-200 text-slate-700 text-[10px] font-mono px-1.5 py-0.2">
                             {emp.employeeId}
                           </span>

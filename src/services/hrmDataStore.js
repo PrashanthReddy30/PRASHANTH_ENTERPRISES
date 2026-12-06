@@ -2885,9 +2885,11 @@ export class HrmDataEngine {
       }
     }
 
-    const runId = `PR-${year}-${String(month).padStart(2, '0')}`;
+    const monthKey = `${year}-${String(month).padStart(2, '0')}`;
+    const runId = `PR-${monthKey}`;
     const newRun = {
       id: runId,
+      monthKey,
       period: periodLabel,
       year,
       month,
@@ -2898,7 +2900,8 @@ export class HrmDataEngine {
       totalDeductions: dedTotal,
       totalNet: netTotal,
       totalEmployees: this.data.employees.filter(e => e.status === 'Active').length,
-      branchBreakdown: branchTotals
+      branchBreakdown: branchTotals,
+      updatedAt: new Date().toISOString()
     };
 
     const existingIndex = this.data.payrollRuns.findIndex(r => r.id === runId);
@@ -2908,9 +2911,10 @@ export class HrmDataEngine {
       this.data.payrollRuns.unshift(newRun);
     }
 
-    this.logAudit('PAYROLL_GENERATED', 'Payroll', hrUserName, hrUserId, `Generated payroll calculation preview for ${periodLabel}. Gross: ₹${grossTotal.toLocaleString()}, Net: ₹${netTotal.toLocaleString()}`);
+    this.logAudit('PAYROLL_GENERATED', 'Payroll', hrUserName, hrUserId, `Generated payroll calculation preview for ${periodLabel} (${monthKey}). Gross: ₹${grossTotal.toLocaleString()}, Net: ₹${netTotal.toLocaleString()}`);
 
     this.saveData();
+    this.syncDocToFirebase('payrollRuns', runId, newRun);
     return newRun;
   }
 
@@ -2928,6 +2932,7 @@ export class HrmDataEngine {
 
     this.logAudit('PAYROLL_APPROVED', 'Payroll', approverName, approverId, `Approved & finalized payroll run ${run.id} for ${run.period}`);
     this.saveData();
+    this.syncDocToFirebase('payrollRuns', run.id, run);
     return run;
   }
 
