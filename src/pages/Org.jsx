@@ -79,8 +79,8 @@ export function Org() {
       {activeTab === 'employees' && (
         <div className="space-y-4 animate-fade-in">
           {/* Subtabs: Directory vs Tree */}
-          <div className="flex items-center justify-between">
-            <div className="flex bg-slate-100 p-1 rounded-xl">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex bg-slate-100 p-1 rounded-xl self-start">
               <button
                 onClick={() => setEmployeeSubTab('directory')}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${
@@ -98,69 +98,145 @@ export function Org() {
                 Organization Tree
               </button>
             </div>
-            <span className="text-xs text-slate-500 font-medium">{employees.length} Members Listed</span>
+            <div className="flex items-center gap-2">
+              {!isAllBranchesScope && (
+                <span className="rounded-full bg-brand-50 border border-brand-200 px-2.5 py-0.5 text-[11px] font-semibold text-brand-700">
+                  {userOwnBranch} Hub Scope
+                </span>
+              )}
+              <span className="text-xs text-slate-600 font-semibold">
+                {filteredDirectoryEmployees.length} Members Listed
+              </span>
+            </div>
           </div>
 
           {employeeSubTab === 'directory' ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {employees.map((emp, i) => (
-                <div key={i} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs hover:border-brand-200 transition">
-                  <div className="flex items-center gap-3">
-                    <img src={emp.avatar} alt={emp.name} className="h-12 w-12 rounded-xl object-cover" />
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900">{emp.name}</h3>
-                      <p className="text-xs text-slate-500">{emp.role}</p>
-                      <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">
-                        {emp.dept}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="mt-3 pt-3 border-t border-slate-100 space-y-1 text-xs text-slate-600">
-                    <p className="truncate">📧 {emp.email}</p>
-                    <p>📞 {emp.phone}</p>
-                    <p>📍 {emp.location}</p>
-                  </div>
+            <div className="space-y-4">
+              {/* Search, Department & Branch Filters */}
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className={`relative ${isAllBranchesScope ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
+                  <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="Search by Name, Employee ID, Email, or Designation..."
+                    value={dirSearch}
+                    onChange={(e) => setDirSearch(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs font-medium text-slate-800 outline-none focus:border-brand-500 focus:bg-white"
+                  />
                 </div>
-              ))}
+
+                <select
+                  value={deptFilter}
+                  onChange={(e) => setDeptFilter(e.target.value)}
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-brand-500"
+                >
+                  <option value="ALL">All Departments ({departmentOptions.length})</option>
+                  {departmentOptions.map((dept) => (
+                    <option key={dept} value={dept}>{dept}</option>
+                  ))}
+                </select>
+
+                {isAllBranchesScope && (
+                  <select
+                    value={branchFilter}
+                    onChange={(e) => setBranchFilter(e.target.value)}
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-brand-500"
+                  >
+                    <option value="ALL">All Branches ({branchOptions.length})</option>
+                    {branchOptions.map((b) => (
+                      <option key={b} value={b}>{b} Hub</option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              {filteredDirectoryEmployees.length === 0 ? (
+                <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-xs text-slate-500">
+                  No employees match your current search or filter criteria.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filteredDirectoryEmployees.map((emp) => (
+                    <div key={emp.id || emp.employeeId} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs hover:border-brand-200 transition">
+                      <div className="flex items-center gap-3">
+                        <OrgAvatar emp={emp} sizeClass="h-12 w-12 text-xs" />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <h3 className="text-sm font-bold text-slate-900 truncate">{emp.name}</h3>
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-slate-600">
+                              {emp.employeeId || emp.id}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-500 truncate">{emp.role || 'Team Member'}</p>
+                          <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">
+                            {emp.department || 'Operations'}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="mt-3 pt-3 border-t border-slate-100 space-y-1 text-xs text-slate-600">
+                        <p className="truncate">📧 {emp.email || 'N/A'}</p>
+                        <p className="truncate">📞 {emp.phone || emp.personal?.mobile || 'N/A'}</p>
+                        <p className="truncate">📍 {emp.branch || 'Hyderabad'} Hub</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           ) : (
-            /* Org Tree Representation */
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center">
-              <h3 className="text-sm font-bold text-slate-900 mb-6 flex items-center justify-center gap-2">
-                <Network className="h-4 w-4 text-brand-600" />
-                <span>Prashanth Enterprises Organizational Hierarchy</span>
-              </h3>
-
-              {/* Node 1: Director */}
-              <div className="inline-block rounded-2xl border-2 border-brand-500 bg-brand-50/50 p-4 shadow-sm text-center min-w-[220px]">
-                <p className="text-xs font-bold text-slate-900">Prashanth Reddy</p>
-                <p className="text-[11px] font-semibold text-brand-700">Director of Operations</p>
-                <p className="text-[10px] text-slate-500">Board & Executive Head</p>
-              </div>
-
-              <div className="h-8 w-0.5 bg-slate-300 mx-auto my-2" />
-
-              {/* Node 2: Department Heads */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-xl mx-auto">
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                  <p className="text-xs font-bold text-slate-900">Pooja Hegde</p>
-                  <p className="text-[11px] text-slate-600">VP People Operations (HR)</p>
+            /* Dynamic Live Organization Tree Built From Reporting Manager */
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <Network className="h-4 w-4 text-brand-600" />
+                  <span>Prashanth Enterprises Live Organizational Hierarchy ({scopedEmployees.length})</span>
+                </h3>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative w-full sm:w-64">
+                    <Search className="absolute left-3 top-2 h-3.5 w-3.5 text-slate-400" />
+                    <input
+                      type="text"
+                      placeholder="Search tree (name, ID, manager)..."
+                      value={treeSearch}
+                      onChange={(e) => setTreeSearch(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-brand-500 focus:bg-white"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAllTreeExpanded(true)}
+                    className="rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700"
+                  >
+                    Expand All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAllTreeExpanded(false)}
+                    className="rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700"
+                  >
+                    Collapse All
+                  </button>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                  <p className="text-xs font-bold text-slate-900">Rajesh Kannan</p>
-                  <p className="text-[11px] text-slate-600">Head of IT & Infrastructure</p>
+              </div>
+
+              {orgTreeRoots.length === 0 ? (
+                <div className="py-10 text-center text-xs text-slate-500">
+                  No active employees found in Firestore for this scope.
                 </div>
-              </div>
-
-              <div className="h-8 w-0.5 bg-slate-300 mx-auto my-2" />
-
-              {/* Node 3: Teams */}
-              <div className="rounded-xl border border-dashed border-slate-200 p-4 max-w-2xl mx-auto bg-slate-50/60">
-                <p className="text-xs font-bold text-slate-700">Engineering & Operations Teams</p>
-                <p className="text-xs text-slate-500 mt-1">
-                  Kavitha Sharma (Lead QA) • Vikram Malhotra (Sr. Backend) • Rohan Patel (DevOps) • Deepa Nair (Analyst)
-                </p>
-              </div>
+              ) : (
+                <div className="space-y-2">
+                  {orgTreeRoots.map((rootNode) => (
+                    <OrgTreeNode
+                      key={rootNode.emp.id}
+                      node={rootNode}
+                      depth={0}
+                      expandedMap={expandedNodes}
+                      toggleNode={toggleTreeNode}
+                      searchTerm={treeSearch}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
