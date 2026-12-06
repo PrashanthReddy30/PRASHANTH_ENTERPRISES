@@ -1074,82 +1074,307 @@ export function NewEmployeeOnboarding() {
             )}
 
             {/* Section D: Salary & Compensation Details */}
-            {activeFormSection === 'salary' && (
-              <div className="space-y-4">
-                <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
-                  <div>
-                    <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                      <DollarSign className="w-5 h-5 text-emerald-600" />
-                      Section D: Salary & Compensation Details
-                    </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Statutory Indian payroll structure (Basic 40%, HRA 20%, PF 12%, ESI threshold check).
-                    </p>
-                  </div>
-                </div>
+            {activeFormSection === 'salary' && (() => {
+              const activeRules = { ...DEFAULT_SALARY_RULES, ...(onboardingCase.salaryRules || onboardingCase.salary?.rules || {}) };
+              const activeOverrides = { ...(onboardingCase.salaryOverrides || onboardingCase.salary?.overrides || {}) };
+              const sal = onboardingCase.salary || {};
 
-                <div className="p-4 bg-emerald-50/60 rounded-xl border border-emerald-200">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              const salaryCards = [
+                {
+                  key: 'monthlyGross',
+                  label: 'Monthly Gross',
+                  val: sal.monthlyGross || 0,
+                  prefix: '₹',
+                  valClass: 'text-slate-900',
+                  ruleConfig: null
+                },
+                {
+                  key: 'basicSalary',
+                  label: `Basic Salary (${activeRules.basicPct}%)`,
+                  val: sal.basicSalary || 0,
+                  prefix: '₹',
+                  valClass: 'text-slate-900',
+                  ruleConfig: { key: 'basicPct', label: 'Basic Salary % of Gross', value: activeRules.basicPct, suffix: '%' }
+                },
+                {
+                  key: 'hra',
+                  label: `HRA (${activeRules.hraPct}%)`,
+                  val: sal.hra || 0,
+                  prefix: '₹',
+                  valClass: 'text-slate-900',
+                  ruleConfig: { key: 'hraPct', label: 'HRA % of Gross', value: activeRules.hraPct, suffix: '%' }
+                },
+                {
+                  key: 'specialAllowance',
+                  label: 'Special Allowance',
+                  val: sal.specialAllowance || 0,
+                  prefix: '₹',
+                  valClass: 'text-slate-900',
+                  ruleConfig: null
+                },
+                {
+                  key: 'employeePf',
+                  label: `Employee PF (${activeRules.employeePfPct}%)`,
+                  val: sal.employeePf || 0,
+                  prefix: '-₹',
+                  valClass: 'text-rose-600',
+                  ruleConfig: { key: 'employeePfPct', label: 'Employee PF % of Basic', value: activeRules.employeePfPct, suffix: '%' }
+                },
+                {
+                  key: 'employerPf',
+                  label: `Employer PF (${activeRules.employerPfPct}%)`,
+                  val: sal.employerPf || 0,
+                  prefix: '₹',
+                  valClass: 'text-slate-900',
+                  ruleConfig: { key: 'employerPfPct', label: 'Employer PF % of Basic', value: activeRules.employerPfPct, suffix: '%' }
+                },
+                {
+                  key: 'esiEmployee',
+                  label: `ESIC (${activeRules.esicEmployeePct}%)`,
+                  val: sal.esiEmployee || 0,
+                  prefix: '-₹',
+                  valClass: 'text-slate-700',
+                  displayText: sal.esiApplicable || activeOverrides.esiEmployee !== undefined
+                    ? `₹${Number(sal.esiEmployee || 0).toLocaleString('en-IN')}`
+                    : `Not Applicable (>₹${Number(activeRules.esicThreshold || 21000).toLocaleString('en-IN')})`,
+                  ruleConfig: { key: 'esicEmployeePct', label: 'ESIC Employee % of Gross', value: activeRules.esicEmployeePct, suffix: '%' }
+                },
+                {
+                  key: 'professionalTax',
+                  label: activeRules.ptRule === 'fixed' ? `Professional Tax (Fixed)` : `Professional Tax (Slab)`,
+                  val: sal.professionalTax ?? 0,
+                  prefix: '-₹',
+                  valClass: 'text-rose-600',
+                  ruleConfig: {
+                    key: 'ptRule',
+                    label: 'Professional Tax Rule',
+                    ptRule: activeRules.ptRule || 'slab',
+                    ptFixedAmount: activeRules.ptFixedAmount ?? 200
+                  }
+                }
+              ];
+
+              return (
+                <div className="space-y-4">
+                  <div className="border-b border-slate-100 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
-                      <label className="text-xs font-bold text-emerald-900 block mb-1">
-                        Enter Annual Cost To Company (Annual CTC in INR) *
-                      </label>
-                      <input
-                        type="number"
-                        step="10000"
-                        value={onboardingCase.salary?.annualCtc || 1800000}
-                        onChange={(e) => handleCtcChange(e.target.value)}
-                        className="w-64 px-3 py-2 border border-emerald-400 bg-white rounded-lg text-sm font-bold text-emerald-950 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                      />
-                    </div>
-                    <div className="text-right">
-                      <span className="text-xs font-bold text-emerald-800 uppercase block">Monthly Take-Home (Net)</span>
-                      <span className="text-2xl font-black text-emerald-700 font-mono">
-                        ₹{Number(onboardingCase.salary?.netSalary || 0).toLocaleString('en-IN')}
-                      </span>
+                      <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                        <DollarSign className="w-5 h-5 text-emerald-600" />
+                        Section D: Salary &amp; CTC Breakup
+                      </h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Configurable statutory structure (Basic {activeRules.basicPct}%, HRA {activeRules.hraPct}%, PF {activeRules.employeePfPct}%, ESIC {activeRules.esicEmployeePct}%). Click the pencil to override any component or settings icon to adjust percentages.
+                      </p>
                     </div>
                   </div>
-                </div>
 
-                {/* Salary Breakup Table */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                    <span className="text-slate-400 block text-[11px]">Monthly Gross</span>
-                    <span className="font-bold text-slate-900 text-sm font-mono">₹{Number(onboardingCase.salary?.monthlyGross || 0).toLocaleString('en-IN')}</span>
+                  {/* Annual CTC Controlled Input */}
+                  <div className="p-4 bg-emerald-50/60 rounded-xl border border-emerald-200">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <label className="text-xs font-bold text-emerald-900 block mb-1">
+                          Enter Annual Cost To Company (Annual CTC in INR) *
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1000"
+                          autoComplete="off"
+                          placeholder="e.g. 1200000"
+                          value={annualCtcInput}
+                          onChange={(e) => handleCtcChange(e.target.value)}
+                          className="w-full sm:w-64 px-3 py-2 border border-emerald-400 bg-white rounded-lg text-sm font-bold text-emerald-950 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                        />
+                      </div>
+                      <div className="text-left sm:text-right">
+                        <span className="text-xs font-bold text-emerald-800 uppercase block">Monthly Take-Home (Net)</span>
+                        <span className="text-2xl font-bold text-emerald-700 font-mono">
+                          ₹{Number(sal.netSalary || 0).toLocaleString('en-IN')}
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                    <span className="text-slate-400 block text-[11px]">Basic Salary (40%)</span>
-                    <span className="font-bold text-slate-900 text-sm font-mono">₹{Number(onboardingCase.salary?.basicSalary || 0).toLocaleString('en-IN')}</span>
+
+                  {/* Inline Percentage / Rule Editor */}
+                  {editingRuleField && (
+                    <div className="p-3.5 rounded-xl border border-brand-200 bg-brand-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex-1 space-y-1">
+                        <div className="text-xs font-bold text-brand-900">
+                          Configure Rule: {editingRuleField.label}
+                        </div>
+                        {editingRuleField.key === 'ptRule' ? (
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            <select
+                              value={editingRuleField.ptRule}
+                              onChange={(e) => setEditingRuleField({ ...editingRuleField, ptRule: e.target.value })}
+                              className="px-2.5 py-1.5 border border-brand-300 rounded-lg text-xs font-medium bg-white"
+                            >
+                              <option value="slab">Standard Slab (₹200 &gt;₹15k, ₹150 &gt;₹10k)</option>
+                              <option value="fixed">Fixed Monthly Amount</option>
+                            </select>
+                            {editingRuleField.ptRule === 'fixed' && (
+                              <input
+                                type="number"
+                                min="0"
+                                value={editingRuleField.ptFixedAmount}
+                                onChange={(e) => setEditingRuleField({ ...editingRuleField, ptFixedAmount: e.target.value })}
+                                className="w-28 px-2.5 py-1.5 border border-brand-300 rounded-lg text-xs font-bold bg-white"
+                                placeholder="₹ Amount"
+                              />
+                            )}
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2 pt-1">
+                            <input
+                              type="number"
+                              step="0.05"
+                              min="0"
+                              max="100"
+                              value={editingRuleField.value}
+                              onChange={(e) => setEditingRuleField({ ...editingRuleField, value: e.target.value })}
+                              className="w-28 px-2.5 py-1.5 border border-brand-300 rounded-lg text-xs font-bold bg-white"
+                            />
+                            <span className="text-xs font-semibold text-brand-800">{editingRuleField.suffix || '%'}</span>
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={handleSaveSalaryRule}
+                          className="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold"
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingRuleField(null)}
+                          className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Editable Salary Breakup Cards */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                    {salaryCards.map((comp) => {
+                      const isOverridden = activeOverrides[comp.key] !== undefined && activeOverrides[comp.key] !== null && activeOverrides[comp.key] !== '';
+                      const isEditing = editingSalaryField?.key === comp.key;
+
+                      return (
+                        <div
+                          key={comp.key}
+                          className={`p-3 rounded-xl border transition ${
+                            isOverridden ? 'bg-amber-50/50 border-amber-300' : 'bg-slate-50 border-slate-200'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-1.5">
+                            <span className="text-slate-600 font-medium text-[11px] leading-tight">{comp.label}</span>
+                            <div className="flex items-center gap-1 shrink-0">
+                              {comp.ruleConfig && (
+                                <button
+                                  type="button"
+                                  title="Edit percentage / rule"
+                                  onClick={() => setEditingRuleField(comp.ruleConfig)}
+                                  className="p-1 rounded hover:bg-white text-slate-500 hover:text-brand-600 transition"
+                                >
+                                  <Settings2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                title="Edit component amount"
+                                onClick={() => setEditingSalaryField({ key: comp.key, label: comp.label, value: String(comp.val ?? 0) })}
+                                className="p-1 rounded hover:bg-white text-slate-500 hover:text-brand-600 transition"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {isEditing ? (
+                            <div className="mt-2 space-y-2">
+                              <input
+                                type="number"
+                                min="0"
+                                autoFocus
+                                value={editingSalaryField.value}
+                                onChange={(e) => setEditingSalaryField({ ...editingSalaryField, value: e.target.value })}
+                                className="w-full px-2 py-1 border border-brand-400 rounded-md text-xs font-mono font-bold bg-white"
+                              />
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={handleSaveSalaryComponentOverride}
+                                  className="px-2 py-1 rounded bg-brand-600 text-white text-[11px] font-semibold hover:bg-brand-700"
+                                >
+                                  Save
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingSalaryField(null)}
+                                  className="px-2 py-1 rounded border border-slate-300 bg-white text-slate-600 text-[11px] font-semibold hover:bg-slate-50"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <>
+                              <div className={`mt-1 font-bold text-sm font-mono ${comp.valClass}`}>
+                                {comp.displayText || `${comp.prefix}${Number(comp.val || 0).toLocaleString('en-IN')}`}
+                              </div>
+                              <div className="mt-1.5 flex items-center justify-between gap-1">
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                                    isOverridden
+                                      ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                                      : 'bg-slate-200/70 text-slate-600'
+                                  }`}
+                                >
+                                  {isOverridden ? 'Manual Override' : 'Auto'}
+                                </span>
+                                {isOverridden && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleResetSalaryOverride(comp.key)}
+                                    className="text-[10px] font-semibold text-brand-600 hover:underline flex items-center gap-0.5"
+                                  >
+                                    <RotateCcw className="w-2.5 h-2.5" /> Auto
+                                  </button>
+                                )}
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                    <span className="text-slate-400 block text-[11px]">HRA (20%)</span>
-                    <span className="font-bold text-slate-900 text-sm font-mono">₹{Number(onboardingCase.salary?.hra || 0).toLocaleString('en-IN')}</span>
-                  </div>
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                    <span className="text-slate-400 block text-[11px]">Special Allowance</span>
-                    <span className="font-bold text-slate-900 text-sm font-mono">₹{Number(onboardingCase.salary?.specialAllowance || 0).toLocaleString('en-IN')}</span>
-                  </div>
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                    <span className="text-slate-400 block text-[11px]">Employee PF (12%)</span>
-                    <span className="font-bold text-rose-600 text-sm font-mono">-₹{Number(onboardingCase.salary?.employeePf || 0).toLocaleString('en-IN')}</span>
-                  </div>
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                    <span className="text-slate-400 block text-[11px]">Employer PF Contribution</span>
-                    <span className="font-bold text-slate-900 text-sm font-mono">₹{Number(onboardingCase.salary?.employerPf || 0).toLocaleString('en-IN')}</span>
-                  </div>
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                    <span className="text-slate-400 block text-[11px]">ESIC (0.75%)</span>
-                    <span className="font-bold text-slate-700 text-sm font-mono">
-                      {onboardingCase.salary?.esiApplicable ? `₹${onboardingCase.salary.esiEmployee}` : 'Not Applicable (>₹21k)'}
-                    </span>
-                  </div>
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                    <span className="text-slate-400 block text-[11px]">Professional Tax (PT)</span>
-                    <span className="font-bold text-rose-600 text-sm font-mono">-₹{onboardingCase.salary?.professionalTax || 200}</span>
+
+                  {/* Annual CTC Validation Summary */}
+                  <div className={`p-3 rounded-xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+                    Math.abs(sal.ctcVariance || 0) <= 12
+                      ? 'bg-slate-50 border-slate-200 text-slate-700'
+                      : 'bg-amber-50 border-amber-200 text-amber-800'
+                  }`}>
+                    <div>
+                      <span className="font-bold">CTC Breakup Validation:</span>{' '}
+                      Monthly Earnings Sum (₹{Number(sal.totalEarnings || 0).toLocaleString('en-IN')}) vs Monthly Gross (₹{Number(sal.monthlyGross || 0).toLocaleString('en-IN')})
+                    </div>
+                    <div className="font-mono font-semibold">
+                      Annualized Gross: ₹{Number(sal.annualBreakupTotal || 0).toLocaleString('en-IN')}
+                      {Math.abs(sal.ctcVariance || 0) > 12 && (
+                        <span className="ml-2 text-amber-700">
+                          (Variance: {sal.ctcVariance > 0 ? '+' : ''}₹{Number(sal.ctcVariance).toLocaleString('en-IN')}/yr)
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             {/* Section E: Bank Account Details */}
             {activeFormSection === 'bank' && (
