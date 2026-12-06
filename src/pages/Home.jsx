@@ -589,21 +589,30 @@ export function Home() {
                       {item.posterUrl && (
                         <div
                           onClick={() => setSelectedPosterModal(item)}
-                          className="mt-3 relative rounded-xl overflow-hidden border border-slate-200/90 cursor-pointer group shadow-2xs bg-slate-950"
+                          className="mt-3.5 relative rounded-xl border border-slate-200/90 cursor-pointer group shadow-2xs bg-slate-950/95 overflow-hidden"
                         >
                           <img
                             src={item.posterUrl}
                             alt={`${item.employeeName} Celebration Poster`}
-                            className="w-full max-h-52 object-cover object-center group-hover:scale-[1.01] transition-all duration-200"
+                            className="w-full h-auto object-contain mx-auto block transition-transform duration-200"
                           />
-                          <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1.5">
+                          <div className="absolute inset-0 bg-slate-900/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1.5 pointer-events-none">
                             <Eye className="h-4 w-4" />
                             <span>Click to View Full Personalized Celebration Poster</span>
                           </div>
-                          <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-xs text-[10px] font-semibold text-white/90 flex items-center gap-1">
+                          <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-xs text-[10px] font-semibold text-white/90 flex items-center gap-1 pointer-events-none">
                             <Sparkles className="w-3 h-3 text-amber-300" />
                             <span>Celebration Poster</span>
                           </div>
+                        </div>
+                      )}
+
+                      {/* Complete Post Caption / Description Below Poster */}
+                      {(item.message || item.description || item.caption) && (
+                        <div className="mt-3.5 rounded-xl bg-white/85 border border-slate-200/80 px-3.5 py-3">
+                          <p className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line break-words">
+                            {item.message || item.description || item.caption}
+                          </p>
                         </div>
                       )}
 
