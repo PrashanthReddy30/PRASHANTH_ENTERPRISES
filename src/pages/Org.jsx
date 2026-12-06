@@ -13,7 +13,8 @@ import {
   ChevronDown,
   ExternalLink,
   CheckCircle,
-  Network
+  Network,
+  MapPin
 } from 'lucide-react';
 import { documentsList } from '../data/mockData';
 import { useAuth } from '../context/AuthContext';
@@ -221,29 +222,32 @@ function normalizeBranch(val) {
   return s.replace(/\s+hub$/i, '').trim();
 }
 
+function formatPlaceLabel(norm) {
+  if (norm === 'hyderabad') return 'Hyderabad';
+  if (norm === 'chennai') return 'Chennai';
+  if (norm === 'mumbai') return 'Mumbai';
+  return norm ? norm.charAt(0).toUpperCase() + norm.slice(1) : 'Hyderabad';
+}
+
+const PLACE_OPTIONS = [
+  { value: 'ALL', label: 'All Places (Total)' },
+  { value: 'hyderabad', label: 'Hyderabad' },
+  { value: 'chennai', label: 'Chennai' },
+  { value: 'mumbai', label: 'Mumbai' },
+];
+
 export function Org() {
-  const { storeData, rawStoreData, currentUser, permissions } = useAuth();
+  const { storeData, rawStoreData } = useAuth();
   const [activeTab, setActiveTab] = useState('employees');
   const [employeeSubTab, setEmployeeSubTab] = useState('directory');
   const [searchDoc, setSearchDoc] = useState('');
   const [selectedDoc, setSelectedDoc] = useState(null);
   const [dirSearch, setDirSearch] = useState('');
   const [deptFilter, setDeptFilter] = useState('ALL');
-  const [branchFilter, setBranchFilter] = useState('ALL');
-  const [treeSearch, setTreeSearch] = useState('');
+  const [placeFilter, setPlaceFilter] = useState('ALL');
   const [expandedNodes, setExpandedNodes] = useState({});
 
-  const branchScope = String(permissions?.branchScope || '').toLowerCase();
-  const isAllBranchesScope =
-    !branchScope ||
-    branchScope.includes('all') ||
-    branchScope.includes('company') ||
-    currentUser?.role === 'global_admin' ||
-    currentUser?.role === 'central_hr';
-  const userOwnBranchNorm = normalizeBranch(currentUser?.branch || currentUser?.workLocation || 'Hyderabad') || 'hyderabad';
-  const userOwnBranch = userOwnBranchNorm.charAt(0).toUpperCase() + userOwnBranchNorm.slice(1);
-
-  const scopedEmployees = useMemo(() => {
+  const allActiveEmployees = useMemo(() => {
     const all = Array.isArray(rawStoreData?.employees)
       ? rawStoreData.employees
       : Array.isArray(storeData?.employees)
@@ -254,16 +258,8 @@ export function Org() {
       return status !== 'terminated' && status !== 'inactive' && status !== 'exited';
     });
 
-    const filtered = isAllBranchesScope
-      ? active
-      : active.filter((emp) => {
-          const empBranchNorm = normalizeBranch(emp.branch);
-          const empLocNorm = normalizeBranch(emp.workLocation);
-          return empBranchNorm === userOwnBranchNorm || empLocNorm === userOwnBranchNorm;
-        });
-
     // Expose only safe public directory fields (no salary, bank, PAN/UAN, or private HR records)
-    return filtered
+    return active
       .map((emp) => ({
         id: emp.id || emp.employeeId,
         employeeId: emp.employeeId || emp.id,
@@ -281,48 +277,50 @@ export function Org() {
         status: emp.status || 'Active',
       }))
       .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
-  }, [rawStoreData?.employees, storeData?.employees, isAllBranchesScope, userOwnBranchNorm]);
+  }, [rawStoreData?.employees, storeData?.employees]);
+
+  const placeFilteredEmployees = useMemo(() => {
+    if (placeFilter === 'ALL') return allActiveEmployees;
+    return allActiveEmployees.filter((emp) => {
+      const empBranchNorm = normalizeBranch(emp.branch);
+      const empLocNorm = normalizeBranch(emp.workLocation);
+      return empBranchNorm === placeFilter || empLocNorm === placeFilter;
+    });
+  }, [allActiveEmployees, placeFilter]);
 
   const departmentOptions = useMemo(() => {
     const set = new Set();
-    scopedEmployees.forEach((emp) => {
+    placeFilteredEmployees.forEach((emp) => {
       if (emp.department) set.add(emp.department);
     });
     return Array.from(set).sort();
-  }, [scopedEmployees]);
+  }, [placeFilteredEmployees]);
 
-  const branchOptions = useMemo(() => {
-    const set = new Set();
-    scopedEmployees.forEach((emp) => {
-      const norm = normalizeBranch(emp.branch) || normalizeBranch(emp.workLocation) || 'hyderabad';
-      set.add(norm.charAt(0).toUpperCase() + norm.slice(1));
-    });
-    return Array.from(set).sort();
-  }, [scopedEmployees]);
+  const activeDeptFilter = deptFilter !== 'ALL' && !departmentOptions.includes(deptFilter) ? 'ALL' : deptFilter;
 
-  const filteredDirectoryEmployees = useMemo(() => {
+  const deptAndPlaceEmployees = useMemo(() => {
+    if (activeDeptFilter === 'ALL') return placeFilteredEmployees;
+    return placeFilteredEmployees.filter((emp) => emp.department === activeDeptFilter);
+  }, [placeFilteredEmployees, activeDeptFilter]);
+
+  const filteredEmployees = useMemo(() => {
     const q = dirSearch.trim().toLowerCase();
-    const branchFilterNorm = branchFilter === 'ALL' ? 'ALL' : normalizeBranch(branchFilter);
-    return scopedEmployees.filter((emp) => {
-      if (deptFilter !== 'ALL' && emp.department !== deptFilter) return false;
-      if (isAllBranchesScope && branchFilterNorm !== 'ALL') {
-        const empBranchNorm = normalizeBranch(emp.branch);
-        const empLocNorm = normalizeBranch(emp.workLocation);
-        if (empBranchNorm !== branchFilterNorm && empLocNorm !== branchFilterNorm) return false;
-      }
-      if (!q) return true;
-      return (
-        String(emp.name || '').toLowerCase().includes(q) ||
-        String(emp.employeeId || emp.id || '').toLowerCase().includes(q) ||
-        String(emp.email || '').toLowerCase().includes(q) ||
-        String(emp.role || '').toLowerCase().includes(q)
-      );
-    });
-  }, [scopedEmployees, dirSearch, deptFilter, branchFilter, isAllBranchesScope]);
+    if (!q) return deptAndPlaceEmployees;
+    return deptAndPlaceEmployees.filter((emp) => (
+      String(emp.name || '').toLowerCase().includes(q) ||
+      String(emp.employeeId || emp.id || '').toLowerCase().includes(q) ||
+      String(emp.email || '').toLowerCase().includes(q) ||
+      String(emp.role || '').toLowerCase().includes(q) ||
+      String(emp.reportingManager || emp.managerName || '').toLowerCase().includes(q)
+    ));
+  }, [deptAndPlaceEmployees, dirSearch]);
+
+  const selectedPlaceLabel = placeFilter === 'ALL' ? 'Total' : formatPlaceLabel(placeFilter);
+  const liveCountBadgeText = `${selectedPlaceLabel}: ${filteredEmployees.length} Employee${filteredEmployees.length === 1 ? '' : 's'}`;
 
   const { roots: orgTreeRoots, allIds: allTreeNodeIds } = useMemo(
-    () => buildOrgHierarchy(scopedEmployees),
-    [scopedEmployees]
+    () => buildOrgHierarchy(deptAndPlaceEmployees),
+    [deptAndPlaceEmployees]
   );
 
   const toggleTreeNode = (id) => {
