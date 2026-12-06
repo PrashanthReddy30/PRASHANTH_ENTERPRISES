@@ -2016,6 +2016,46 @@ export class HrmDataEngine {
       });
       this.syncListeners.push(unsubOnbTpl);
 
+      // 10b. Real-time Recruitment Jobs Listener
+      const unsubJobs = onSnapshot(collection(db, 'recruitment_jobs'), (snapshot) => {
+        try {
+          const remoteJobs = [];
+          snapshot.forEach(d => remoteJobs.push(d.data()));
+          if (remoteJobs.length > 0) {
+            const jobMap = new Map((this.data.recruitmentJobs || []).map(j => [j.id, j]));
+            remoteJobs.forEach(j => jobMap.set(j.id, j));
+            this.data.recruitmentJobs = Array.from(jobMap.values()).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+            this.saveDataLocallyOnly();
+            this.notifySubscribers();
+          }
+        } catch (err) {
+          console.warn('[Firebase Live Sync] Error processing recruitment jobs:', err);
+        }
+      }, (err) => {
+        console.warn('[Firebase Live Sync] Recruitment jobs listener error:', err);
+      });
+      this.syncListeners.push(unsubJobs);
+
+      // 10c. Real-time Candidates & Interviews Listener
+      const unsubCandidates = onSnapshot(collection(db, 'candidates'), (snapshot) => {
+        try {
+          const remoteCandidates = [];
+          snapshot.forEach(d => remoteCandidates.push(d.data()));
+          if (remoteCandidates.length > 0) {
+            const candMap = new Map((this.data.candidates || []).map(c => [c.id, c]));
+            remoteCandidates.forEach(c => candMap.set(c.id, c));
+            this.data.candidates = Array.from(candMap.values()).sort((a, b) => new Date(b.updatedAt || b.appliedDate || 0) - new Date(a.updatedAt || a.appliedDate || 0));
+            this.saveDataLocallyOnly();
+            this.notifySubscribers();
+          }
+        } catch (err) {
+          console.warn('[Firebase Live Sync] Error processing candidates:', err);
+        }
+      }, (err) => {
+        console.warn('[Firebase Live Sync] Candidates listener error:', err);
+      });
+      this.syncListeners.push(unsubCandidates);
+
       // 11. Real-time Role Permissions Matrix Listeners (system_config/role_permissions & settings/roleMatrix)
       const applyRemoteMatrix = (snapshot) => {
         try {
@@ -3149,36 +3189,174 @@ export class HrmDataEngine {
   }
 
   // --- 5. Recruitment Operations ---
-  addJobOpening({ title, department, branch, branchId, type, experience, vacancies }) {
+  addJobOpening({
+    title,
+    department,
+    branch,
+    branchId,
+    type,
+    experience,
+    vacancies,
+    salaryRange,
+    hiringManager,
+    status
+  }) {
+    const resolvedBranch = branch || 'Hyderabad';
+    const resolvedBranchId = branchId || (resolvedBranch.toLowerCase().includes('chennai') ? 'CHE' : resolvedBranch.toLowerCase().includes('mumbai') ? 'MUM' : 'HYD');
     const newJob = {
       id: `JOB-${Date.now()}`,
       title,
-      department,
-      branch,
-      branchId: branchId || 'HYD',
+      department: department || 'Information Technology',
+      branch: resolvedBranch,
+      branchId: resolvedBranchId,
       type: type || 'Full-Time',
       experience: experience || '3-5 Years',
       vacancies: Number(vacancies || 1),
+      salaryRange: salaryRange || '',
+      hiringManager: hiringManager || '',
       applicantsCount: 0,
       shortlistedCount: 0,
-      status: 'Active'
+      status: status || 'Open',
+      createdAt: new Date().toISOString()
     };
+    if (!this.data.recruitmentJobs) this.data.recruitmentJobs = [];
     this.data.recruitmentJobs.unshift(newJob);
-    this.logAudit('JOB_POSTED', 'Recruitment', 'HR Admin', 'HR', `Posted job opening for ${title} in ${department} (${branch})`);
+    this.logAudit('JOB_POSTED', 'Recruitment', 'HR Admin', 'HR', `Posted job opening for ${title} in ${newJob.department} (${resolvedBranch})`);
     this.saveData();
+    this.syncDocToFirebase('recruitment_jobs', newJob.id, newJob);
     return newJob;
   }
 
-  updateCandidateStage(candidateId, newStage, hrUserName) {
-    const candidate = this.data.candidates.find(c => c.id === candidateId);
+  updateJobOpening(jobId, updates, hrUserName = 'HR Admin') {
+    const job = (this.data.recruitmentJobs || []).find(j => j.id === jobId);
+    if (!job) throw new Error('Job opening not found.');
+    Object.assign(job, updates, { updatedAt: new Date().toISOString() });
+    this.logAudit('JOB_UPDATED', 'Recruitment', hrUserName, 'HR', `Updated job opening ${job.title} (${job.status})`);
+    this.saveData();
+    this.syncDocToFirebase('recruitment_jobs', job.id, job);
+    return job;
+  }
+
+  addCandidate({
+    jobId,
+    jobTitle,
+    name,
+    email,
+    phone,
+    experience,
+    branch,
+    stage,
+    source
+  }, hrUserName = 'HR Admin') {
+    if (!this.data.candidates) this.data.candidates = [];
+    const job = (this.data.recruitmentJobs || []).find(j => j.id === jobId);
+    const resolvedBranch = branch || job?.branch || 'Hyderabad';
+    const newCandidate = {
+      id: `CAN-${Date.now()}`,
+      jobId: jobId || '',
+      jobTitle: jobTitle || job?.title || 'General Application',
+      department: job?.department || 'Information Technology',
+      branch: resolvedBranch,
+      name,
+      email: email || '',
+      phone: phone || '',
+      experience: experience || '2-4 Years',
+      stage: stage || 'Applied',
+      source: source || 'Direct HR Entry',
+      rating: 0,
+      interviews: [],
+      latestInterview: null,
+      appliedDate: new Date().toISOString().split('T')[0],
+      updatedAt: new Date().toISOString()
+    };
+    this.data.candidates.unshift(newCandidate);
+    if (job) {
+      job.applicantsCount = Number(job.applicantsCount || 0) + 1;
+      this.syncDocToFirebase('recruitment_jobs', job.id, job);
+    }
+    this.logAudit('CANDIDATE_ADDED', 'Recruitment', hrUserName, 'HR', `Added candidate ${name} for ${newCandidate.jobTitle} (${resolvedBranch})`);
+    this.saveData();
+    this.syncDocToFirebase('candidates', newCandidate.id, newCandidate);
+    return newCandidate;
+  }
+
+  updateCandidateStage(candidateId, newStage, hrUserName = 'HR Admin') {
+    const candidate = (this.data.candidates || []).find(c => c.id === candidateId);
     if (!candidate) throw new Error('Candidate not found.');
 
     const prevStage = candidate.stage;
     candidate.stage = newStage;
+    candidate.updatedAt = new Date().toISOString();
 
     this.logAudit('CANDIDATE_STAGE_CHANGED', 'Recruitment', hrUserName, 'HR', `Moved candidate ${candidate.name} from ${prevStage} to ${newStage}`);
     this.saveData();
+    this.syncDocToFirebase('candidates', candidate.id, candidate);
     return candidate;
+  }
+
+  scheduleOrUpdateInterview(candidateId, interviewData, hrUserName = 'HR Admin') {
+    const candidate = (this.data.candidates || []).find(c => c.id === candidateId);
+    if (!candidate) throw new Error('Candidate not found.');
+
+    const entry = {
+      id: interviewData.id || `INT-${Date.now()}`,
+      roundName: interviewData.roundName || candidate.stage || 'Technical Round',
+      interviewerName: interviewData.interviewerName || '',
+      dateTime: interviewData.dateTime || '',
+      mode: interviewData.mode || 'Online',
+      feedbackNotes: interviewData.feedbackNotes || '',
+      rating: Number(interviewData.rating || 0),
+      updatedBy: hrUserName,
+      updatedAt: new Date().toISOString()
+    };
+
+    if (!Array.isArray(candidate.interviews)) {
+      candidate.interviews = [];
+    }
+    const existingIdx = candidate.interviews.findIndex(i => i.id === entry.id || i.roundName === entry.roundName);
+    if (existingIdx >= 0) {
+      candidate.interviews[existingIdx] = entry;
+    } else {
+      candidate.interviews.unshift(entry);
+    }
+    candidate.latestInterview = entry;
+    if (entry.rating > 0) {
+      candidate.rating = entry.rating;
+    }
+    candidate.updatedAt = new Date().toISOString();
+
+    this.logAudit('INTERVIEW_UPDATED', 'Recruitment', hrUserName, 'HR', `Scheduled/updated ${entry.roundName} for ${candidate.name} (${entry.mode})`);
+    this.saveData();
+    this.syncDocToFirebase('candidates', candidate.id, candidate);
+    return candidate;
+  }
+
+  moveCandidateToOnboarding(candidateId, hrUserName = 'HR Admin', hrUserId = 'HR') {
+    const candidate = (this.data.candidates || []).find(c => c.id === candidateId);
+    if (!candidate) throw new Error('Candidate not found.');
+
+    const obCase = this.createOrGetOnboardingCase(candidateId, hrUserName, hrUserId);
+    obCase.source = 'Interview Hire';
+    obCase.updatedAt = new Date().toISOString();
+    if (!Array.isArray(obCase.timeline)) obCase.timeline = [];
+    if (!obCase.timeline.some(t => t.action === 'MOVED_FROM_INTERVIEW')) {
+      obCase.timeline.unshift({
+        action: 'MOVED_FROM_INTERVIEW',
+        by: hrUserName,
+        timestamp: new Date().toISOString(),
+        note: `Moved from Interview Tracking (Selected) into Onboarding Hub [source: Interview Hire].`
+      });
+    }
+    this._syncOnboardingRecord(obCase);
+
+    candidate.stage = 'Selected';
+    candidate.movedToOnboarding = true;
+    candidate.onboardingCaseId = obCase.id;
+    candidate.updatedAt = new Date().toISOString();
+    this.syncDocToFirebase('candidates', candidate.id, candidate);
+    this.logAudit('CANDIDATE_MOVED_TO_ONBOARDING', 'Onboarding', hrUserName, hrUserId, `Moved Selected candidate ${candidate.name} to Onboarding (${obCase.id})`);
+    this.saveData();
+    return obCase;
   }
 
   // --- 6. Notification management ---
@@ -3689,10 +3867,15 @@ export class HrmDataEngine {
     const initialCtc = 1800000;
     const salaryBreakup = calculateSalaryBreakup(initialCtc);
 
+    const candBranch = candidate.branch || 'Hyderabad';
+    const candBranchId = candBranch.toLowerCase().includes('chennai') ? 'CHE' : candBranch.toLowerCase().includes('mumbai') ? 'MUM' : 'HYD';
+
     const newCase = {
       id: `ONB-${Date.now()}`,
       token,
       candidateId: candidate.id,
+      branch: candBranch,
+      source: 'Interview Hire',
       status: 'Draft',
       candidateInfo: {
         name: candidate.name,
@@ -3729,9 +3912,9 @@ export class HrmDataEngine {
         department: candidate.department || 'Information Technology',
         deptCode: 'IT',
         employmentType: 'Full-Time Permanent',
-        workLocation: 'Hyderabad Hub - Tech Floor Bay 4',
-        branch: 'Hyderabad',
-        branchId: 'HYD',
+        workLocation: `${candBranch} Hub`,
+        branch: candBranch,
+        branchId: candBranchId,
         reportingManager: 'Rajesh Kannan',
         reportingManagerId: 'PE003',
         employmentCategory: 'Core Engineering',
