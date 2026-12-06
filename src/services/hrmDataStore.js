@@ -2647,6 +2647,7 @@ export class HrmDataEngine {
           ? 'MUM'
           : (isMultiBranchAuthorized ? 'HYD' : authorizedBranchId);
 
+      const bankObj = rec.bankStatutory || {};
       const newEmp = {
         id: empId,
         employeeId: empId,
@@ -2663,12 +2664,12 @@ export class HrmDataEngine {
         joiningDate: String(rec.joiningDate || '').trim() || new Date().toISOString().split('T')[0],
         dob: String(rec.dob || '').trim() || '',
         gender: String(rec.gender || '').trim() || 'Male',
-        status: 'Active',
-        employmentType: String(rec.employmentType || '').trim() || 'Full-Time Permanent',
-        panNumber: String(rec.panNumber || '').trim() || '',
-        pfNumber: String(rec.pfNumber || '').trim() || '',
-        uan: String(rec.uan || '').trim() || '',
-        esicNumber: String(rec.esicNumber || '').trim() || '',
+        status: String(rec.status || '').trim() || 'Active',
+        employmentType: 'Full-Time Permanent',
+        panNumber: String(bankObj.panNumber || rec.panNumber || '').trim(),
+        pfNumber: String(rec.pfNumber || '').trim(),
+        uan: String(bankObj.uan || rec.uan || '').trim(),
+        esicNumber: String(bankObj.esicNumber || rec.esicNumber || '').trim(),
         personal: {
           fullName,
           mobile: String(rec.phone || '').trim(),
@@ -2677,13 +2678,18 @@ export class HrmDataEngine {
           gender: String(rec.gender || '').trim() || 'Male',
           currentAddress: String(rec.currentAddress || '').trim()
         },
+        employment: {
+          workLocation: String(rec.workLocation || `${targetBranch} Hub`).trim()
+        },
         bankDetails: {
-          bankName: String(rec.bankName || '').trim(),
-          accountNumber: String(rec.accountNumber || '').trim(),
-          ifscCode: String(rec.ifscCode || '').trim(),
+          bankName: String(bankObj.bankName || rec.bankName || '').trim(),
+          accountNumber: String(bankObj.accountNumber || rec.accountNumber || '').trim(),
+          ifscCode: String(bankObj.ifscCode || rec.ifscCode || '').trim(),
           branchName: String(rec.bankBranchName || '').trim()
         },
+        // Preserve Historical Payroll & Tax/Salary Revisions exactly as supplied
         payrollHistory: Array.isArray(rec.payrollHistory) ? rec.payrollHistory : [],
+        salaryRevisionHistory: Array.isArray(rec.taxAndRevisions) ? rec.taxAndRevisions : [],
         documents: []
       };
 
@@ -2691,18 +2697,33 @@ export class HrmDataEngine {
       this.data.employees.unshift(newEmp);
       existingIds.add(empId.toUpperCase());
 
-      const gross = Number(rec.gross || 0);
-      if (gross > 0 || Number(rec.basic || 0) > 0) {
-        const basic = Number(rec.basic) || Math.round(gross * 0.4);
-        const hra = Number(rec.hra) || Math.round(gross * 0.2);
-        const specialAllowance = Number(rec.specialAllowance) || Math.max(0, gross - basic - hra);
-        const pf = Number(rec.pf) || Math.round(Math.min(basic, 15000) * 0.12);
-        const esi = Number(rec.esi) || (gross > 0 && gross <= 21000 ? Math.round(gross * 0.0075) : 0);
-        const pt = rec.pt !== undefined && rec.pt !== '' ? Number(rec.pt) : (gross > 15000 ? 200 : 0);
-        const tds = Number(rec.tds || 0);
-        const net = Math.max(0, gross - pf - esi - pt - tds);
+      // Apply Salary Structure only after checking Salary Effective Date (<= today, latest) and without inventing missing values
+      const todayIso = new Date().toISOString().split('T')[0];
+      const candidates = Array.isArray(rec.salaryStructures) ? rec.salaryStructures : [];
+      const activeStructures = candidates
+        .filter((s) => !s.effectiveDate || s.effectiveDate <= todayIso)
+        .sort((a, b) => String(b.effectiveDate || '').localeCompare(String(a.effectiveDate || '')));
+      const chosenSal = activeStructures[0] || null;
+      const ded = rec.salaryDeductions || {};
+
+      if (chosenSal) {
         this.data.salaryStructures[newEmp.id] = {
-          basic, hra, specialAllowance, pf, esi, pt, tds, gross, net
+          effectiveDate: chosenSal.effectiveDate || null,
+          basic: chosenSal.basic ?? 0,
+          hra: chosenSal.hra ?? 0,
+          conveyanceAllowance: chosenSal.conveyanceAllowance ?? 0,
+          specialAllowance: chosenSal.specialAllowance ?? 0,
+          otherAllowances: chosenSal.otherAllowances ?? 0,
+          otherEarnings: chosenSal.otherEarnings ?? 0,
+          gross: chosenSal.gross ?? 0,
+          annualCtc: chosenSal.annualCtc ?? null,
+          salaryFrequency: chosenSal.salaryFrequency || 'Monthly',
+          pf: ded.pf ?? 0,
+          esi: ded.esi ?? 0,
+          pt: ded.pt ?? 0,
+          otherDeductions: ded.otherDeductions ?? 0,
+          totalDeductions: ded.totalDeductions ?? 0,
+          net: ded.net ?? (chosenSal.gross ?? 0)
         };
       }
 
