@@ -53,7 +53,7 @@ export function Home() {
         title: p.badgeTitle || (p.type === 'welcome' ? 'Welcome to Prashanth Enterprises!' : p.type === 'birthday' ? 'Happy Birthday!' : 'Happy Work Anniversary!'),
         subtitle: p.subtitle || (p.type === 'welcome' ? 'New Joiner' : p.type === 'birthday' ? 'Birthday Celebration' : 'Work Anniversary'),
         posterUrl: p.posterUrl,
-        message: p.message,
+        message: p.message || p.description || p.caption || '',
         likes: p.likesCount || (p.likes ? p.likes.length : 12),
         wishes: (p.wishes || []).map(w => ({
           id: w.id,
@@ -98,7 +98,7 @@ export function Home() {
         title: p.badgeTitle || (p.type === 'welcome' ? 'Welcome to Prashanth Enterprises!' : p.type === 'birthday' ? 'Happy Birthday!' : 'Happy Work Anniversary!'),
         subtitle: p.subtitle || (p.type === 'welcome' ? 'New Joiner' : p.type === 'birthday' ? 'Birthday Celebration' : 'Work Anniversary'),
         posterUrl: p.posterUrl,
-        message: p.message,
+        message: p.message || p.description || p.caption || '',
         likes: p.likesCount || (p.likes ? p.likes.length : 12),
         wishes: (p.wishes || []).map(w => ({
           id: w.id,
