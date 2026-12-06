@@ -238,7 +238,10 @@ export function AuthProvider({ children }) {
   const meVal = isGlobalAdmin ? 'Full' : (overrides.me !== undefined ? overrides.me : roleRow.me);
   const attVal = isGlobalAdmin ? 'Full' : (overrides.att !== undefined ? overrides.att : roleRow.att);
   const alVal = isGlobalAdmin ? 'Full' : (overrides.al !== undefined ? overrides.al : roleRow.al);
-  const payVal = isGlobalAdmin ? 'Full Audit' : (overrides.pay !== undefined ? overrides.pay : roleRow.pay);
+  const payVal = isGlobalAdmin ? 'Full' : (overrides.pay !== undefined ? overrides.pay : roleRow.pay);
+  const financeDeptVal = isGlobalAdmin
+    ? 'Full Access'
+    : (overrides.financeDept !== undefined ? overrides.financeDept : (roleRow.financeDept || (role === 'Finance' ? 'Full Access' : 'No Access')));
   const recVal = isGlobalAdmin ? 'Full' : (overrides.rec !== undefined ? overrides.rec : roleRow.rec);
   const audVal = isGlobalAdmin ? 'Full' : (overrides.aud !== undefined ? overrides.aud : roleRow.aud);
   const branchMonitorVal = isGlobalAdmin ? 'Full' : (overrides.branchMonitor !== undefined ? overrides.branchMonitor : (roleRow.branchMonitor || 'None'));
