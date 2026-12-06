@@ -697,7 +697,10 @@ export function NewEmployeeOnboarding() {
                     <label className="text-xs font-bold text-slate-700 block mb-1">Employee Full Name *</label>
                     <input
                       type="text"
-                      value={onboardingCase.personal?.fullName || ''}
+                      name="onb_full_name"
+                      autoComplete="off"
+                      placeholder="Enter employee full name"
+                      value={onboardingCase.personal?.fullName ?? ''}
                       onChange={(e) => setOnboardingCase({
                         ...onboardingCase,
                         personal: { ...onboardingCase.personal, fullName: e.target.value }
@@ -710,7 +713,9 @@ export function NewEmployeeOnboarding() {
                     <label className="text-xs font-bold text-slate-700 block mb-1">Date of Birth *</label>
                     <input
                       type="date"
-                      value={onboardingCase.personal?.dob || '1996-05-15'}
+                      name="onb_dob"
+                      autoComplete="off"
+                      value={onboardingCase.personal?.dob ?? ''}
                       onChange={(e) => setOnboardingCase({
                         ...onboardingCase,
                         personal: { ...onboardingCase.personal, dob: e.target.value }
@@ -740,7 +745,10 @@ export function NewEmployeeOnboarding() {
                     <label className="text-xs font-bold text-slate-700 block mb-1">Personal Email Address *</label>
                     <input
                       type="email"
-                      value={onboardingCase.personal?.personalEmail || ''}
+                      name="onb_personal_email"
+                      autoComplete="off"
+                      placeholder="name@domain.com"
+                      value={onboardingCase.personal?.personalEmail ?? ''}
                       onChange={(e) => setOnboardingCase({
                         ...onboardingCase,
                         personal: { ...onboardingCase.personal, personalEmail: e.target.value }
@@ -753,7 +761,10 @@ export function NewEmployeeOnboarding() {
                     <label className="text-xs font-bold text-slate-700 block mb-1">Mobile Number *</label>
                     <input
                       type="tel"
-                      value={onboardingCase.personal?.mobile || ''}
+                      name="onb_mobile"
+                      autoComplete="off"
+                      placeholder="+91 98480 00000"
+                      value={onboardingCase.personal?.mobile ?? ''}
                       onChange={(e) => setOnboardingCase({
                         ...onboardingCase,
                         personal: { ...onboardingCase.personal, mobile: e.target.value }
@@ -766,7 +777,9 @@ export function NewEmployeeOnboarding() {
                     <label className="text-xs font-bold text-slate-700 block mb-1">Alternate Contact Number</label>
                     <input
                       type="tel"
-                      value={onboardingCase.personal?.alternatePhone || ''}
+                      name="onb_alt_phone"
+                      autoComplete="off"
+                      value={onboardingCase.personal?.alternatePhone ?? ''}
                       onChange={(e) => setOnboardingCase({
                         ...onboardingCase,
                         personal: { ...onboardingCase.personal, alternatePhone: e.target.value }
@@ -851,7 +864,8 @@ export function NewEmployeeOnboarding() {
                       <label className="text-xs font-bold text-slate-700 block mb-1">City *</label>
                       <input
                         type="text"
-                        value={onboardingCase.address?.city || 'Hyderabad'}
+                        autoComplete="off"
+                        value={onboardingCase.address?.city ?? ''}
                         onChange={(e) => setOnboardingCase({
                           ...onboardingCase,
                           address: { ...onboardingCase.address, city: e.target.value }
@@ -863,7 +877,8 @@ export function NewEmployeeOnboarding() {
                       <label className="text-xs font-bold text-slate-700 block mb-1">State *</label>
                       <input
                         type="text"
-                        value={onboardingCase.address?.state || 'Telangana'}
+                        autoComplete="off"
+                        value={onboardingCase.address?.state ?? ''}
                         onChange={(e) => setOnboardingCase({
                           ...onboardingCase,
                           address: { ...onboardingCase.address, state: e.target.value }
@@ -875,7 +890,8 @@ export function NewEmployeeOnboarding() {
                       <label className="text-xs font-bold text-slate-700 block mb-1">Country *</label>
                       <input
                         type="text"
-                        value={onboardingCase.address?.country || 'India'}
+                        autoComplete="off"
+                        value={onboardingCase.address?.country ?? ''}
                         onChange={(e) => setOnboardingCase({
                           ...onboardingCase,
                           address: { ...onboardingCase.address, country: e.target.value }
@@ -887,7 +903,8 @@ export function NewEmployeeOnboarding() {
                       <label className="text-xs font-bold text-slate-700 block mb-1">PIN Code *</label>
                       <input
                         type="text"
-                        value={onboardingCase.address?.pinCode || '500081'}
+                        autoComplete="off"
+                        value={onboardingCase.address?.pinCode ?? ''}
                         onChange={(e) => setOnboardingCase({
                           ...onboardingCase,
                           address: { ...onboardingCase.address, pinCode: e.target.value }
@@ -914,13 +931,19 @@ export function NewEmployeeOnboarding() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="text-xs font-bold text-slate-700 block mb-1">
-                      Employee ID <span className="text-[10px] text-emerald-600 font-semibold">(Automatically Generated)</span>
+                      Employee ID *
                     </label>
                     <input
                       type="text"
-                      readOnly
-                      value={onboardingCase.employment?.employeeId || 'EMP-2026-011'}
-                      className="w-full px-3 py-2 border border-slate-200 bg-slate-100 rounded-lg text-xs font-mono font-bold text-slate-800"
+                      name="onb_employee_id"
+                      autoComplete="off"
+                      placeholder="e.g. EMP-2026-011"
+                      value={onboardingCase.employment?.employeeId ?? ''}
+                      onChange={(e) => setOnboardingCase({
+                        ...onboardingCase,
+                        employment: { ...onboardingCase.employment, employeeId: e.target.value }
+                      })}
+                      className="w-full px-3 py-2 border border-slate-300 bg-white rounded-lg text-xs font-mono font-bold text-slate-800 focus:ring-2 focus:ring-brand-500 focus:outline-none"
                     />
                   </div>
 
@@ -1009,7 +1032,8 @@ export function NewEmployeeOnboarding() {
                     <label className="text-xs font-bold text-slate-700 block mb-1">Probation Period</label>
                     <input
                       type="text"
-                      value={onboardingCase.employment?.probationPeriod || '6 Months'}
+                      autoComplete="off"
+                      value={onboardingCase.employment?.probationPeriod ?? ''}
                       onChange={(e) => setOnboardingCase({
                         ...onboardingCase,
                         employment: { ...onboardingCase.employment, probationPeriod: e.target.value }
@@ -1022,7 +1046,8 @@ export function NewEmployeeOnboarding() {
                     <label className="text-xs font-bold text-slate-700 block mb-1">Notice Period</label>
                     <input
                       type="text"
-                      value={onboardingCase.employment?.noticePeriod || '60 Days'}
+                      autoComplete="off"
+                      value={onboardingCase.employment?.noticePeriod ?? ''}
                       onChange={(e) => setOnboardingCase({
                         ...onboardingCase,
                         employment: { ...onboardingCase.employment, noticePeriod: e.target.value }
@@ -1035,7 +1060,8 @@ export function NewEmployeeOnboarding() {
                     <label className="text-xs font-bold text-slate-700 block mb-1">Official Work Email</label>
                     <input
                       type="email"
-                      value={onboardingCase.employment?.workEmail || ''}
+                      autoComplete="off"
+                      value={onboardingCase.employment?.workEmail ?? ''}
                       onChange={(e) => setOnboardingCase({
                         ...onboardingCase,
                         employment: { ...onboardingCase.employment, workEmail: e.target.value }
