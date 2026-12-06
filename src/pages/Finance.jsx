@@ -43,6 +43,7 @@ import {
   FileSpreadsheet
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { downloadPayslipPdf, printPayslipClean, numberToIndianWords } from '../services/payslipPdfService';
 import { taxFinancesData } from '../data/mockData';
 
 export function Finance() {
@@ -980,10 +981,7 @@ export function Finance() {
                                 <span>View</span>
                               </button>
                               <button
-                                onClick={() => {
-                                  setSelectedPayslipModal(ps);
-                                  setTimeout(() => window.print(), 300);
-                                }}
+                                onClick={() => printPayslipClean(employee, ps)}
                                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs"
                                 title="Print Payslip"
                               >
@@ -991,7 +989,7 @@ export function Finance() {
                                 <span>Print</span>
                               </button>
                               <button
-                                onClick={() => alert(`Downloading signed PDF for ${ps.month} (${ps.id}.pdf)...`)}
+                                onClick={() => downloadPayslipPdf(employee, ps)}
                                 className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-brand-700 shadow-xs"
                                 title="Download PDF"
                               >
@@ -1600,8 +1598,9 @@ export function Finance() {
             <div className="p-4 rounded-xl bg-brand-50 border border-brand-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
               <div>
                 <p className="text-[11px] font-semibold text-brand-700 uppercase">Net Disbursed Amount</p>
-                <p className="text-2xl font-black text-brand-900 font-mono mt-0.5">{formatINR(selectedPayslipModal.net)}</p>
-                <p className="text-[11px] text-brand-700 mt-1">Transferred via NEFT to HDFC Bank ({bankDetails.accountNumber})</p>
+                <p className="text-2xl font-bold text-brand-900 font-mono mt-0.5">{formatINR(selectedPayslipModal.net)}</p>
+                <p className="text-[11px] text-slate-600 mt-0.5">{numberToIndianWords(selectedPayslipModal.net)}</p>
+                <p className="text-[11px] text-brand-700 mt-0.5">Transferred via NEFT to HDFC Bank ({bankDetails.accountNumber})</p>
               </div>
               <div className="text-right">
                 <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 border border-emerald-200">
@@ -1610,6 +1609,10 @@ export function Finance() {
                 <p className="text-[10px] text-slate-500 mt-1">Payment Date: {selectedPayslipModal.disbursementDate}</p>
               </div>
             </div>
+
+            <p className="text-center text-[11px] italic text-slate-500">
+              This is a computer-generated digitally signed payslip from Prashanth Enterprises HRM.
+            </p>
 
             {/* Modal Actions */}
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
@@ -1620,18 +1623,18 @@ export function Finance() {
                 Close
               </button>
               <button
-                onClick={() => window.print()}
+                onClick={() => printPayslipClean(employee, selectedPayslipModal)}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-xs"
               >
                 <Printer className="h-4 w-4 text-slate-500" />
                 <span>Print Payslip</span>
               </button>
               <button
-                onClick={() => alert(`Downloading signed PDF (${selectedPayslipModal.id}.pdf)...`)}
+                onClick={() => downloadPayslipPdf(employee, selectedPayslipModal)}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700 shadow-xs"
               >
                 <Download className="h-4 w-4" />
-                <span>Download Official PDF</span>
+                <span>Download PDF</span>
               </button>
             </div>
           </div>
