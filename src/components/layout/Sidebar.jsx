@@ -349,14 +349,14 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
         <div className="fixed inset-0 z-50 md:hidden flex animate-fade-in">
           {/* Backdrop */}
           <div 
-            className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm"
+            className="fixed inset-0 bg-slate-950/60"
             onClick={() => setMobileOpen && setMobileOpen(false)}
           />
           {/* Mobile Drawer Panel */}
           <div className="relative w-72 max-w-[85vw] bg-slate-900 text-white flex flex-col h-full shadow-2xl z-10">
             <div className="flex h-16 items-center justify-between border-b border-slate-800 px-4">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 font-extrabold text-white text-base shadow-lg shadow-brand-500/20">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-600 font-bold text-white text-base shadow-xs">
                   PE
                 </div>
                 <div>
@@ -404,7 +404,7 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
         {/* Brand Header */}
         <div className={`flex h-16 items-center border-b border-slate-800 px-3 ${collapsed ? 'justify-center' : 'justify-between'}`}>
           <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="flex h-10 w-10 min-w-10 items-center justify-center rounded-xl bg-brand-600 font-extrabold text-white text-base shadow-lg shadow-brand-500/20">
+            <div className="flex h-10 w-10 min-w-10 items-center justify-center rounded-lg bg-brand-600 font-bold text-white text-base shadow-xs">
               PE
             </div>
             {!collapsed && (

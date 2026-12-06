@@ -81,7 +81,7 @@ export function Header({ toggleMobileSidebar }) {
           </button>
 
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-brand-900 to-brand-600 font-bold text-white shadow-sm shadow-brand-500/30 shrink-0">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-700 font-bold text-white shadow-2xs shrink-0">
               PE
             </div>
             <div>
@@ -92,7 +92,7 @@ export function Header({ toggleMobileSidebar }) {
                 <span>Enterprise HRMS</span>
                 <span className="hidden sm:inline-block h-1 w-1 rounded-full bg-slate-300"></span>
                 <span className="hidden sm:inline-flex items-center gap-1 text-emerald-600 font-medium">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
                   Live Firebase Synced
                 </span>
               </p>

@@ -273,7 +273,7 @@ export function ProfileDrawer({ isOpen, onClose }) {
             <span className="text-xs font-bold uppercase tracking-widest text-slate-400">
               My Account
             </span>
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" title="Session Active" />
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" title="Session Active" />
           </div>
           <button
             onClick={onClose}
