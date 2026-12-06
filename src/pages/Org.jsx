@@ -18,12 +18,285 @@ import {
 import { documentsList } from '../data/mockData';
 import { useAuth } from '../context/AuthContext';
 
+function OrgAvatar({ emp, sizeClass = 'h-10 w-10 text-xs' }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const initials = (emp?.name || 'PE')
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join('');
+
+  if (emp?.avatar && !imgFailed) {
+    return (
+      <img
+        src={emp.avatar}
+        alt={emp.name}
+        onError={() => setImgFailed(true)}
+        className={`${sizeClass} rounded-full object-cover border border-slate-200 shrink-0`}
+      />
+    );
+  }
+
+  return (
+    <div
+      className={`${sizeClass} rounded-full bg-brand-100 text-brand-700 font-bold flex items-center justify-center border border-brand-200 shrink-0`}
+    >
+      {initials}
+    </div>
+  );
+}
+
+function buildOrgHierarchy(employeesList) {
+  if (!Array.isArray(employeesList) || employeesList.length === 0) {
+    return { roots: [], allIds: [] };
+  }
+
+  const nodeMap = new Map();
+  const byId = new Map();
+  const byEmpId = new Map();
+  const byName = new Map();
+
+  employeesList.forEach((emp) => {
+    const key = emp.id || emp.employeeId || emp.email || emp.name;
+    const node = { emp: { ...emp, id: key }, children: [] };
+    nodeMap.set(key, node);
+    if (emp.id) byId.set(String(emp.id).trim().toLowerCase(), node);
+    if (emp.employeeId) byEmpId.set(String(emp.employeeId).trim().toLowerCase(), node);
+    if (emp.name) byName.set(String(emp.name).trim().toLowerCase(), node);
+  });
+
+  const roots = [];
+  nodeMap.forEach((node) => {
+    const emp = node.emp;
+    const rawMgr = emp.managerId || emp.reportingManager || emp.managerName || '';
+    const mgrKey = String(rawMgr).trim().toLowerCase();
+
+    let parent = null;
+    if (mgrKey && mgrKey !== 'board of directors' && mgrKey !== 'none' && mgrKey !== 'self') {
+      parent = byId.get(mgrKey) || byEmpId.get(mgrKey) || byName.get(mgrKey) || null;
+      if (!parent) {
+        for (const [k, candidate] of byName.entries()) {
+          if (mgrKey.includes(k) || k.includes(mgrKey)) {
+            parent = candidate;
+            break;
+          }
+        }
+      }
+    }
+
+    if (parent && parent.emp.id !== node.emp.id) {
+      parent.children.push(node);
+    } else {
+      roots.push(node);
+    }
+  });
+
+  const leadershipScore = (emp) => {
+    const name = String(emp.name || '').toLowerCase();
+    const role = String(emp.role || '').toLowerCase();
+    if (name.includes('prashanth')) return 0;
+    if (role.includes('director') || role.includes('ceo') || role.includes('founder')) return 1;
+    if (role.includes('vp') || role.includes('head')) return 2;
+    if (role.includes('manager') || role.includes('lead')) return 3;
+    return 4;
+  };
+
+  const sortNodes = (arr) => {
+    arr.sort((a, b) => {
+      const diff = leadershipScore(a.emp) - leadershipScore(b.emp);
+      if (diff !== 0) return diff;
+      return String(a.emp.name || '').localeCompare(String(b.emp.name || ''));
+    });
+    arr.forEach((n) => sortNodes(n.children));
+  };
+  sortNodes(roots);
+
+  return { roots, allIds: Array.from(nodeMap.keys()) };
+}
+
+function countAllReports(node) {
+  return node.children.reduce((acc, child) => acc + 1 + countAllReports(child), 0);
+}
+
+function nodeMatchesSearch(node, lowerQuery) {
+  if (!lowerQuery) return true;
+  const e = node.emp;
+  const selfMatch =
+    String(e.name || '').toLowerCase().includes(lowerQuery) ||
+    String(e.employeeId || e.id || '').toLowerCase().includes(lowerQuery) ||
+    String(e.role || '').toLowerCase().includes(lowerQuery) ||
+    String(e.department || '').toLowerCase().includes(lowerQuery) ||
+    String(e.reportingManager || e.managerName || '').toLowerCase().includes(lowerQuery);
+  if (selfMatch) return true;
+  return node.children.some((c) => nodeMatchesSearch(c, lowerQuery));
+}
+
+function OrgTreeNode({ node, depth = 0, expandedMap, toggleNode, searchTerm }) {
+  const lowerQuery = String(searchTerm || '').trim().toLowerCase();
+  if (lowerQuery && !nodeMatchesSearch(node, lowerQuery)) {
+    return null;
+  }
+
+  const hasChildren = node.children.length > 0;
+  const isExpanded = lowerQuery
+    ? true
+    : expandedMap[node.emp.id] !== undefined
+      ? expandedMap[node.emp.id]
+      : depth < 2;
+
+  const totalReports = hasChildren ? countAllReports(node) : 0;
+
+  return (
+    <div className={depth > 0 ? 'pl-4 sm:pl-6 border-l-2 border-slate-200 ml-3 sm:ml-4 mt-2' : ''}>
+      <div
+        className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border p-3 transition ${
+          depth === 0
+            ? 'border-brand-200 bg-brand-50/40'
+            : 'border-slate-200 bg-white hover:border-brand-200'
+        }`}
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          {hasChildren ? (
+            <button
+              type="button"
+              onClick={() => toggleNode(node.emp.id)}
+              className="h-6 w-6 rounded-md border border-slate-200 bg-white flex items-center justify-center text-slate-600 hover:bg-slate-50 shrink-0"
+              aria-label={isExpanded ? 'Collapse node' : 'Expand node'}
+            >
+              {isExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+            </button>
+          ) : (
+            <span className="h-6 w-6 flex items-center justify-center text-slate-300 shrink-0">•</span>
+          )}
+
+          <OrgAvatar emp={node.emp} sizeClass="h-9 w-9 text-[11px]" />
+
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-xs sm:text-sm font-bold text-slate-900 truncate">{node.emp.name}</span>
+              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-slate-600">
+                {node.emp.employeeId || node.emp.id}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-500 truncate">
+              {node.emp.role || 'Team Member'} • {node.emp.department || 'Operations'} • {node.emp.branch || 'Hyderabad'} Hub
+            </p>
+          </div>
+        </div>
+
+        {hasChildren && (
+          <div className="flex items-center gap-1.5 self-start sm:self-center shrink-0">
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-700">
+              {node.children.length} Direct ({totalReports} Total)
+            </span>
+          </div>
+        )}
+      </div>
+
+      {hasChildren && isExpanded && (
+        <div className="space-y-1.5">
+          {node.children.map((child) => (
+            <OrgTreeNode
+              key={child.emp.id}
+              node={child}
+              depth={depth + 1}
+              expandedMap={expandedMap}
+              toggleNode={toggleNode}
+              searchTerm={searchTerm}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Org() {
-  const { storeData } = useAuth();
-  const [activeTab, setActiveTab] = useState('documents'); // default to documents or employees
+  const { storeData, currentUser, permissions } = useAuth();
+  const [activeTab, setActiveTab] = useState('employees');
   const [employeeSubTab, setEmployeeSubTab] = useState('directory');
   const [searchDoc, setSearchDoc] = useState('');
   const [selectedDoc, setSelectedDoc] = useState(null);
+  const [dirSearch, setDirSearch] = useState('');
+  const [deptFilter, setDeptFilter] = useState('ALL');
+  const [branchFilter, setBranchFilter] = useState('ALL');
+  const [treeSearch, setTreeSearch] = useState('');
+  const [expandedNodes, setExpandedNodes] = useState({});
+
+  const branchScope = String(permissions?.branchScope || '').toLowerCase();
+  const isAllBranchesScope =
+    !branchScope ||
+    branchScope.includes('all') ||
+    branchScope.includes('company') ||
+    currentUser?.role === 'global_admin' ||
+    currentUser?.role === 'central_hr';
+  const userOwnBranch = currentUser?.branch || 'Hyderabad';
+
+  const scopedEmployees = useMemo(() => {
+    const all = Array.isArray(storeData?.employees) ? storeData.employees : [];
+    const active = all.filter((emp) => {
+      const status = String(emp.status || 'Active').toLowerCase();
+      return status !== 'terminated' && status !== 'inactive' && status !== 'exited';
+    });
+
+    const filtered = isAllBranchesScope
+      ? active
+      : active.filter((emp) => String(emp.branch || 'Hyderabad').toLowerCase() === String(userOwnBranch).toLowerCase());
+
+    return [...filtered].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+  }, [storeData?.employees, isAllBranchesScope, userOwnBranch]);
+
+  const departmentOptions = useMemo(() => {
+    const set = new Set();
+    scopedEmployees.forEach((emp) => {
+      if (emp.department) set.add(emp.department);
+    });
+    return Array.from(set).sort();
+  }, [scopedEmployees]);
+
+  const branchOptions = useMemo(() => {
+    const set = new Set();
+    scopedEmployees.forEach((emp) => {
+      set.add(emp.branch || 'Hyderabad');
+    });
+    return Array.from(set).sort();
+  }, [scopedEmployees]);
+
+  const filteredDirectoryEmployees = useMemo(() => {
+    const q = dirSearch.trim().toLowerCase();
+    return scopedEmployees.filter((emp) => {
+      if (deptFilter !== 'ALL' && emp.department !== deptFilter) return false;
+      if (isAllBranchesScope && branchFilter !== 'ALL' && (emp.branch || 'Hyderabad') !== branchFilter) return false;
+      if (!q) return true;
+      return (
+        String(emp.name || '').toLowerCase().includes(q) ||
+        String(emp.employeeId || emp.id || '').toLowerCase().includes(q) ||
+        String(emp.email || '').toLowerCase().includes(q) ||
+        String(emp.role || '').toLowerCase().includes(q)
+      );
+    });
+  }, [scopedEmployees, dirSearch, deptFilter, branchFilter, isAllBranchesScope]);
+
+  const { roots: orgTreeRoots, allIds: allTreeNodeIds } = useMemo(
+    () => buildOrgHierarchy(scopedEmployees),
+    [scopedEmployees]
+  );
+
+  const toggleTreeNode = (id) => {
+    setExpandedNodes((prev) => ({
+      ...prev,
+      [id]: prev[id] === undefined ? false : !prev[id],
+    }));
+  };
+
+  const setAllTreeExpanded = (expand) => {
+    const next = {};
+    allTreeNodeIds.forEach((id) => {
+      next[id] = expand;
+    });
+    setExpandedNodes(next);
+  };
 
   const employees = [
     { name: "Prashanth Reddy", role: "Director of Operations", dept: "Executive Management", email: "prashanth.reddy@prashanthenterprises.in", phone: "+91 98480 11223", location: "Headquarters (HQ)", avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80" },
