@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { 
   Building2, 
   Users, 
@@ -10,6 +10,7 @@ import {
   Share2, 
   ShieldCheck, 
   ChevronRight,
+  ChevronDown,
   ExternalLink,
   CheckCircle,
   Network
