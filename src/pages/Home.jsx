@@ -853,20 +853,20 @@ export function Home() {
             </div>
 
             {/* Poster Canvas / Image Display */}
-            <div className="p-2 sm:p-4 bg-slate-950 flex items-center justify-center">
+            <div className="p-2 sm:p-4 bg-slate-950 flex items-center justify-center overflow-y-auto max-h-[70vh]">
               <img
                 src={selectedPosterModal.posterUrl}
                 alt={`${selectedPosterModal.employeeName} Celebration Poster`}
-                className="max-h-[65vh] w-auto rounded-lg shadow-xl"
+                className="max-w-full h-auto max-h-[65vh] object-contain rounded-lg shadow-xl"
               />
             </div>
 
-            {/* Modal Footer with Download */}
-            <div className="flex items-center justify-between border-t border-slate-100 p-4 bg-slate-50 text-xs">
-              <span className="text-slate-600 italic truncate max-w-md">
-                "{selectedPosterModal.message || selectedPosterModal.title}"
+            {/* Modal Footer with Full Caption & Download */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-slate-100 p-4 bg-slate-50 text-xs">
+              <span className="text-slate-700 italic whitespace-pre-line break-words leading-relaxed">
+                "{selectedPosterModal.message || selectedPosterModal.description || selectedPosterModal.caption || selectedPosterModal.title}"
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   onClick={() => {
                     const link = document.createElement('a');
