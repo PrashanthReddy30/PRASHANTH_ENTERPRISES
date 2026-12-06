@@ -1354,13 +1354,15 @@ export function FinancePayrollManagement() {
                   ))}
                 </div>
 
-                <button
-                  onClick={() => { setStatutoryDraft(statutoryCfg); setShowStatutoryEditModal(true); }}
-                  className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                >
-                  <Sliders className="h-3.5 w-3.5 text-brand-600" />
-                  <span>Configure Statutory Rules (Eff: {statutoryCfg.effectiveFrom})</span>
-                </button>
+                {!isReadOnlyAudit && (
+                  <button
+                    onClick={() => { setStatutoryDraft(statutoryCfg); setShowStatutoryEditModal(true); }}
+                    className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    <Sliders className="h-3.5 w-3.5 text-brand-600" />
+                    <span>Configure Statutory Rules (Eff: {statutoryCfg.effectiveFrom})</span>
+                  </button>
+                )}
               </div>
 
               {/* PF MANAGEMENT */}
@@ -1660,7 +1662,7 @@ export function FinancePayrollManagement() {
                         </td>
                         <td className="py-3 px-4 text-right">
                           <div className="flex items-center justify-end gap-1.5">
-                            {c.status === 'Pending' && (
+                            {!isReadOnlyAudit && c.status === 'Pending' && (
                               <>
                                 <button
                                   onClick={() => handleClaimAction(c.id, 'Approve')}
@@ -1676,13 +1678,16 @@ export function FinancePayrollManagement() {
                                 </button>
                               </>
                             )}
-                            {c.status === 'Approved' && c.paymentStatus !== 'Paid' && (
+                            {!isReadOnlyAudit && c.status === 'Approved' && c.paymentStatus !== 'Paid' && (
                               <button
                                 onClick={() => handleClaimAction(c.id, 'Pay')}
                                 className="rounded-lg bg-brand-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-brand-700"
                               >
                                 Disburse Payout
                               </button>
+                            )}
+                            {(isReadOnlyAudit && (c.status === 'Pending' || c.status === 'Approved')) && (
+                              <span className="text-[11px] text-slate-400 font-medium">Read-Only</span>
                             )}
                             {(c.status === 'Paid' || c.status === 'Rejected') && (
                               <span className="text-[11px] text-slate-400 font-medium">Closed</span>
