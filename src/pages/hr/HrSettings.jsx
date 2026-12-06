@@ -327,7 +327,7 @@ service cloud.firestore {
     if (val === 'Full' || val === 'Company-Wide' || val === 'All Hubs' || val === 'Full Process' || val === 'Full Audit') {
       return 'border-emerald-200 bg-emerald-50 text-emerald-800 font-semibold';
     }
-    if (val === 'Branch' || val === 'Assigned Hub' || val === 'Team') {
+    if (val === 'Branch' || val === 'Branch Wise' || val === 'Assigned Hub' || val === 'Team') {
       return 'border-blue-200 bg-blue-50 text-blue-800 font-semibold';
     }
     return 'border-amber-200 bg-amber-50 text-amber-800 font-semibold';
