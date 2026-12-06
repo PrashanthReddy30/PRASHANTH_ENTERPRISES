@@ -1405,7 +1405,8 @@ export function NewEmployeeOnboarding() {
                     <label className="text-xs font-bold text-slate-700 block mb-1">Bank Name *</label>
                     <input
                       type="text"
-                      value={onboardingCase.bank?.bankName || 'HDFC Bank Ltd'}
+                      autoComplete="off"
+                      value={onboardingCase.bank?.bankName ?? ''}
                       onChange={(e) => setOnboardingCase({
                         ...onboardingCase,
                         bank: { ...onboardingCase.bank, bankName: e.target.value }
