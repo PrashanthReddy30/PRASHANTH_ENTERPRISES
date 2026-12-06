@@ -386,7 +386,7 @@ export function BranchMonitor() {
                 Global Admin Governance
               </span>
               <span className="rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-semibold flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
                 Matrix Intranet Synced: {effectiveDate}
               </span>
               <span className="text-xs text-slate-400">Zero-Trust Role Tier: Global Admin</span>

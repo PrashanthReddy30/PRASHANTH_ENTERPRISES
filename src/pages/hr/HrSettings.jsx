@@ -517,7 +517,7 @@ service cloud.firestore {
                       disabled={!isMatrixModified}
                       className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition shadow-xs ${
                         isMatrixModified
-                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white animate-pulse'
+                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
                           : 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200'
                       }`}
                     >

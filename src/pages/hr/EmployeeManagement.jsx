@@ -193,7 +193,7 @@ export function EmployeeManagement() {
               </span>
               <span className="text-xs text-slate-500">• {filteredEmployees.length} Records</span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
                 Live Firebase Synced
               </span>
             </div>

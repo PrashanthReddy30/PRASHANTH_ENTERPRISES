@@ -306,7 +306,7 @@ export function CelebrationAutomation() {
             <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
               <div className="flex items-center justify-between text-slate-500 mb-2">
                 <span className="text-xs font-semibold uppercase tracking-wider">Engine Status</span>
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
               </div>
               <div className="text-xl font-bold text-slate-900">Armed & Active</div>
               <p className="text-xs text-slate-500 mt-1">Triggers automatically at 01:00 AM IST</p>
