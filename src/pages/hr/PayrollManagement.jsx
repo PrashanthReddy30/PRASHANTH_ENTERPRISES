@@ -130,40 +130,285 @@ export function PayrollManagement() {
     );
   }, [storeData.employees, permissions, activeBranch]);
 
-  // Branch-scoped financial totals
-  const branchMetrics = useMemo(() => {
-    let gross = 0;
-    let net = 0;
-    let deductions = 0;
-    let pf = 0;
-    let pt = 0;
-    let tds = 0;
-    let count = 0;
+  // Branch-scoped financial totals & Employee-wise Preview Rows for selected period
+  const { employeePreviewRows, branchMetrics } = useMemo(() => {
+    const yr = selectedPeriodObj?.year || new Date().getFullYear();
+    const mo = selectedPeriodObj?.month || new Date().getMonth() + 1;
+    const totalDaysInMonth = new Date(yr, mo, 0).getDate();
+    const monthStart = new Date(yr, mo - 1, 1);
+    const monthEnd = new Date(yr, mo, 0);
+    const monthPrefix = `${yr}-${String(mo).padStart(2, '0')}`;
 
-    scopedEmployees.forEach(emp => {
-      if (emp.status === 'Active') {
-        const sal = storeData.salaryStructures[emp.id] || { 
-          basic: 45000, 
-          hra: 22500, 
-          specialAllowance: 22500, 
-          pf: 5400, 
-          pt: 200, 
-          tds: 4500, 
-          gross: 90000, 
-          net: 79900 
-        };
-        gross += (sal.gross || 0);
-        net += (sal.net || 0);
-        deductions += ((sal.gross || 0) - (sal.net || 0));
-        pf += (sal.pf || 0);
-        pt += (sal.pt || 200);
-        tds += (sal.tds || 0);
-        count += 1;
+    const rows = [];
+    let grossSum = 0;
+    let netSum = 0;
+    let deductionsSum = 0;
+    let pfSum = 0;
+    let esiSum = 0;
+    let ptSum = 0;
+    let tdsSum = 0;
+    let lopDedSum = 0;
+
+    scopedEmployees.forEach((emp) => {
+      if (emp.status !== 'Active') return;
+
+      const sal = storeData.salaryStructures[emp.id] || {
+        basic: 45000,
+        hra: 22500,
+        specialAllowance: 22500,
+        pf: 5400,
+        pt: 200,
+        tds: 4500,
+        gross: 90000,
+        net: 79900
+      };
+
+      // Live attendance & approved leave calculation for selected month
+      let paidLeaveDays = 0;
+      let lopDays = 0;
+
+      (storeData.leaveRequests || []).forEach((req) => {
+        if (
+          req.status === 'Approved' &&
+          (req.employeeId === emp.id || req.employeeId === emp.employeeId) &&
+          req.fromDate &&
+          req.toDate
+        ) {
+          const from = new Date(req.fromDate + 'T00:00:00');
+          const to = new Date(req.toDate + 'T00:00:00');
+          const overlapStart = from > monthStart ? from : monthStart;
+          const overlapEnd = to < monthEnd ? to : monthEnd;
+          if (overlapStart <= overlapEnd) {
+            const days = Math.floor((overlapEnd - overlapStart) / 86400000) + 1;
+            const isLop = String(req.leaveType || req.leaveTypeCode || '').toLowerCase().includes('lop') ||
+                          String(req.leaveType || '').toLowerCase().includes('loss of pay');
+            if (isLop) lopDays += days;
+            else paidLeaveDays += days;
+          }
+        }
+      });
+
+      const empMonthAtt = (storeData.attendance || []).filter(
+        (a) =>
+          (a.employeeId === emp.id || a.employeeId === emp.employeeId) &&
+          String(a.date || '').startsWith(monthPrefix)
+      );
+      const explicitAbsentDays = empMonthAtt.filter((a) =>
+        ['absent', 'lop'].includes(String(a.status || '').toLowerCase())
+      ).length;
+      if (explicitAbsentDays > lopDays) {
+        lopDays = explicitAbsentDays;
       }
+
+      const clampedPaidLeave = Math.min(paidLeaveDays, totalDaysInMonth);
+      const clampedLop = Math.min(lopDays, Math.max(0, totalDaysInMonth - clampedPaidLeave));
+      const presentDays = Math.max(0, totalDaysInMonth - clampedPaidLeave - clampedLop);
+
+      const basic = Number(sal.basic || 0);
+      const hra = Number(sal.hra || 0);
+      const specialAllowance = Number(sal.specialAllowance || 0);
+      const gross = Number(sal.gross || (basic + hra + specialAllowance));
+      const epf = Number(sal.pf || 0);
+      const esi = Number(sal.esi ?? (gross > 0 && gross <= 21000 ? Math.round(gross * 0.0075) : 0));
+      const pt = Number(sal.pt ?? 200);
+      const tds = Number(sal.tds || 0);
+      const lopDeduction = clampedLop > 0 ? Math.round((gross / totalDaysInMonth) * clampedLop) : 0;
+      const baseDeductions = Math.max(0, gross - Number(sal.net ?? (gross - epf - esi - pt - tds)));
+      const totalDeductions = baseDeductions + lopDeduction;
+      const netPayable = Math.max(0, gross - totalDeductions);
+
+      grossSum += gross;
+      deductionsSum += totalDeductions;
+      netSum += netPayable;
+      pfSum += epf;
+      esiSum += esi;
+      ptSum += pt;
+      tdsSum += tds;
+      lopDedSum += lopDeduction;
+
+      rows.push({
+        emp,
+        workingDays: totalDaysInMonth,
+        presentDays,
+        paidLeaveDays: clampedPaidLeave,
+        lopDays: clampedLop,
+        basic,
+        hra,
+        specialAllowance,
+        gross,
+        epf,
+        esi,
+        pt,
+        tds,
+        lopDeduction,
+        totalDeductions,
+        netPayable
+      });
     });
 
-    return { gross, net, deductions, pf, pt, tds, count };
-  }, [scopedEmployees, storeData.salaryStructures]);
+    return {
+      employeePreviewRows: rows,
+      branchMetrics: {
+        gross: grossSum,
+        net: netSum,
+        deductions: deductionsSum,
+        pf: pfSum,
+        esi: esiSum,
+        pt: ptSum,
+        tds: tdsSum,
+        lopDeduction: lopDedSum,
+        count: rows.length
+      }
+    };
+  }, [scopedEmployees, storeData.salaryStructures, storeData.attendance, storeData.leaveRequests, selectedPeriodObj]);
+
+  const handleDownloadPreviewCsv = () => {
+    const branchSlug = (isBranchLocked ? userBranch : activeBranch === 'ALL' ? 'All_Hubs' : activeBranch).replace(/\s+/g, '_');
+    const monthShort = selectedPeriodObj?.shortLabel?.split(' ')[0] || 'Month';
+    const yearStr = selectedPeriodObj?.year || new Date().getFullYear();
+    const filename = `Payroll_${branchSlug}_${monthShort}_${yearStr}.csv`;
+
+    const headers = [
+      'Employee ID', 'Name', 'Branch', 'Department', 'Working Days', 'Present Days',
+      'Paid Leave', 'LOP Days', 'Basic', 'HRA', 'Allowances', 'Gross',
+      'EPF', 'ESI', 'PT', 'TDS', 'LOP Deduction', 'Total Deductions', 'Net Payable', 'Status'
+    ];
+    const statusText = selectedRun?.status === 'Finalized' ? 'Finalized' : 'Preview Ready';
+    const csvRows = [
+      headers.join(','),
+      ...employeePreviewRows.map((r) => [
+        `"${r.emp.employeeId || r.emp.id}"`,
+        `"${r.emp.name}"`,
+        `"${r.emp.branch || ''}"`,
+        `"${r.emp.department || ''}"`,
+        r.workingDays,
+        r.presentDays,
+        r.paidLeaveDays,
+        r.lopDays,
+        r.basic,
+        r.hra,
+        r.specialAllowance,
+        r.gross,
+        r.epf,
+        r.esi,
+        r.pt,
+        r.tds,
+        r.lopDeduction,
+        r.totalDeductions,
+        r.netPayable,
+        `"${statusText}"`
+      ].join(',')),
+      [
+        '"GRAND TOTAL"', '""', `"${branchSlug.replace(/_/g, ' ')}"`, '""', '', '', '', '',
+        employeePreviewRows.reduce((s, r) => s + r.basic, 0),
+        employeePreviewRows.reduce((s, r) => s + r.hra, 0),
+        employeePreviewRows.reduce((s, r) => s + r.specialAllowance, 0),
+        branchMetrics.gross,
+        branchMetrics.pf,
+        branchMetrics.esi,
+        branchMetrics.pt,
+        branchMetrics.tds,
+        branchMetrics.lopDeduction,
+        branchMetrics.deductions,
+        branchMetrics.net,
+        `"${statusText}"`
+      ].join(',')
+    ];
+
+    const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', filename);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${filename}`);
+  };
+
+  const handlePrintPayrollRegister = () => {
+    const branchLabel = isBranchLocked ? `${userBranch} Hub (PE-${userBranchId})` : activeBranch === 'ALL' ? 'All Hubs (Consolidated)' : `${activeBranch} Hub`;
+    const statusText = selectedRun?.status === 'Finalized' ? 'Finalized' : 'Preview Ready';
+    const win = window.open('', '_blank', 'width=1100,height=780');
+    if (!win) {
+      window.print();
+      return;
+    }
+
+    const rowsHtml = employeePreviewRows.map((r) => `
+      <tr>
+        <td><strong>${r.emp.name}</strong><br/><span class="muted">${r.emp.employeeId} • ${r.emp.role || ''}</span></td>
+        <td>${r.workingDays} / ${r.presentDays} / ${r.paidLeaveDays} / ${r.lopDays}</td>
+        <td class="num">₹${r.basic.toLocaleString('en-IN')}</td>
+        <td class="num">₹${r.hra.toLocaleString('en-IN')}</td>
+        <td class="num">₹${r.specialAllowance.toLocaleString('en-IN')}</td>
+        <td class="num"><strong>₹${r.gross.toLocaleString('en-IN')}</strong></td>
+        <td class="num">₹${r.epf.toLocaleString('en-IN')}</td>
+        <td class="num">₹${r.esi.toLocaleString('en-IN')}</td>
+        <td class="num">₹${r.pt.toLocaleString('en-IN')}</td>
+        <td class="num">₹${r.tds.toLocaleString('en-IN')}</td>
+        <td class="num">₹${r.totalDeductions.toLocaleString('en-IN')}</td>
+        <td class="num"><strong>₹${r.netPayable.toLocaleString('en-IN')}</strong></td>
+      </tr>
+    `).join('');
+
+    win.document.write(`<!doctype html><html><head><title>Payroll Register - ${selectedPeriodObj?.label}</title><style>
+      body { font-family: Arial, sans-serif; margin: 24px; color: #0f172a; font-size: 11px; }
+      h1 { margin: 0; font-size: 18px; }
+      .meta { margin: 6px 0 16px; color: #475569; font-size: 12px; }
+      table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+      th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+      th { background: #f1f5f9; font-size: 10px; text-transform: uppercase; }
+      .num { text-align: right; font-family: monospace; }
+      .muted { color: #64748b; font-size: 10px; }
+      tfoot td { background: #f8fafc; font-weight: bold; }
+      .sigs { display: flex; justify-content: space-between; margin-top: 42px; padding-top: 12px; }
+      .sig-box { width: 220px; border-top: 1px solid #64748b; padding-top: 6px; font-size: 11px; text-align: center; }
+    </style></head><body>
+      <h1>PRASHANTH ENTERPRISES PRIVATE LIMITED — PAYROLL REGISTER</h1>
+      <div class="meta">Period: <strong>${selectedPeriodObj?.label}</strong> | Hub Scope: <strong>${branchLabel}</strong> | Status: <strong>${statusText}</strong> | Employees: <strong>${employeePreviewRows.length}</strong></div>
+      <table>
+        <thead>
+          <tr>
+            <th>Employee</th>
+            <th>Tot/Pres/PL/LOP</th>
+            <th class="num">Basic</th>
+            <th class="num">HRA</th>
+            <th class="num">Allowances</th>
+            <th class="num">Gross</th>
+            <th class="num">EPF</th>
+            <th class="num">ESI</th>
+            <th class="num">PT</th>
+            <th class="num">TDS</th>
+            <th class="num">Total Ded.</th>
+            <th class="num">Net Payable</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+        <tfoot>
+          <tr>
+            <td colspan="5">GRAND TOTAL (${employeePreviewRows.length} Active Employees)</td>
+            <td class="num">₹${branchMetrics.gross.toLocaleString('en-IN')}</td>
+            <td class="num">₹${branchMetrics.pf.toLocaleString('en-IN')}</td>
+            <td class="num">₹${branchMetrics.esi.toLocaleString('en-IN')}</td>
+            <td class="num">₹${branchMetrics.pt.toLocaleString('en-IN')}</td>
+            <td class="num">₹${branchMetrics.tds.toLocaleString('en-IN')}</td>
+            <td class="num">₹${branchMetrics.deductions.toLocaleString('en-IN')}</td>
+            <td class="num">₹${branchMetrics.net.toLocaleString('en-IN')}</td>
+          </tr>
+        </tfoot>
+      </table>
+      <div class="sigs">
+        <div class="sig-box">Prepared By (HR Operations)</div>
+        <div class="sig-box">Verified By (Branch HR / Audit)</div>
+        <div class="sig-box">Authorized By (Finance / Global Admin)</div>
+      </div>
+    </body></html>`);
+    win.document.close();
+    win.focus();
+    setTimeout(() => win.print(), 250);
+  };
 
   // Process New Payroll Period
   const handleGeneratePreview = (periodLabel, year, month) => {
