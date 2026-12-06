@@ -3696,6 +3696,62 @@ export class HrmDataEngine {
     return obCase;
   }
 
+  sendOnboardingLetter(caseId, letterKey, options = {}, hrUserName = 'HR Admin', hrUserId = 'HR') {
+    if (!this.data.onboardingCases) this.data.onboardingCases = [];
+    let obCase = this.data.onboardingCases.find(c => c.id === caseId || (options.caseData?.token && c.token === options.caseData.token));
+    if (!obCase && options.caseData) {
+      obCase = this.ensureOnboardingCasePersisted(options.caseData, hrUserName, hrUserId);
+    }
+    if (!obCase) throw new Error('Onboarding case not found.');
+
+    const recipient = options.recipient || obCase.personal?.personalEmail || obCase.candidateInfo?.email;
+    if (!recipient || !String(recipient).includes('@')) {
+      throw new Error('Valid employee email address is required before sending.');
+    }
+
+    if (!obCase.lettersConfig) obCase.lettersConfig = {};
+    const existingLetter = obCase.lettersConfig[letterKey] || {};
+    const sentAt = new Date().toISOString();
+    const deliveryId = `LTR-${Date.now().toString(36).toUpperCase()}`;
+
+    obCase.lettersConfig = {
+      ...obCase.lettersConfig,
+      [letterKey]: {
+        ...existingLetter,
+        enabled: existingLetter.enabled !== false,
+        sendStatus: options.failed ? 'Failed' : 'Sent',
+        status: options.failed ? 'Failed' : 'Sent',
+        sentAt: options.failed ? existingLetter.sentAt || null : sentAt,
+        sentTo: recipient,
+        sentBy: hrUserName,
+        deliveryId,
+        lastError: options.failed ? (options.error || 'Delivery failed') : null
+      }
+    };
+
+    if (!Array.isArray(obCase.timeline)) obCase.timeline = [];
+    obCase.timeline.unshift({
+      action: options.failed ? 'LETTER_SEND_FAILED' : 'LETTER_SENT',
+      by: hrUserName,
+      timestamp: sentAt,
+      note: options.failed
+        ? `Failed to send ${options.letterTitle || letterKey} to ${recipient}.`
+        : `Sent ${options.letterTitle || letterKey} to ${recipient} (${deliveryId}).`
+    });
+
+    obCase.updatedAt = sentAt;
+    this.logAudit(
+      options.failed ? 'ONBOARDING_LETTER_FAILED' : 'ONBOARDING_LETTER_SENT',
+      'Onboarding',
+      hrUserName,
+      hrUserId,
+      `${options.failed ? 'Failed' : 'Sent'} ${options.letterTitle || letterKey} to ${recipient} for case ${obCase.id}`
+    );
+    this.saveData();
+    this._syncOnboardingRecord(obCase);
+    return obCase;
+  }
+
   submitEmployeeOnboarding(token, submissionData) {
     if (!this.data.onboardingCases) this.data.onboardingCases = [];
     let obCase = this.data.onboardingCases.find(c => c.token === token);
