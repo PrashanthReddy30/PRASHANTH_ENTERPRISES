@@ -298,13 +298,6 @@ export function Org() {
     setExpandedNodes(next);
   };
 
-  const employees = [
-    { name: "Prashanth Reddy", role: "Director of Operations", dept: "Executive Management", email: "prashanth.reddy@prashanthenterprises.in", phone: "+91 98480 11223", location: "Headquarters (HQ)", avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80" },
-    { name: "Pooja Hegde", role: "VP People Operations", dept: "Human Resources", email: "pooja.hegde@prashanthenterprises.in", phone: "+91 98480 11224", location: "Headquarters (HQ)", avatar: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&auto=format&fit=crop&q=80" },
-    { name: "Rajesh Kannan", role: "Head of IT & Infrastructure", dept: "Information Technology", email: "rajesh.k@prashanthenterprises.in", phone: "+91 98480 11225", location: "IT Hub", avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&auto=format&fit=crop&q=80" },
-    { name: "Kavitha Sharma", role: "Lead QA Automation", dept: "Engineering", email: "kavitha.s@prashanthenterprises.in", phone: "+91 98480 11226", location: "Engineering Bay 4", avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&auto=format&fit=crop&q=80" },
-    { name: "Vikram Malhotra", role: "Senior Backend Developer", dept: "Engineering", email: "vikram.m@prashanthenterprises.in", phone: "+91 98480 11227", location: "Engineering Bay 4", avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&auto=format&fit=crop&q=80" }
-  ];
 
   // Read-only active Hiring Posts (status === 'Open') — zero candidate/applicant/pipeline exposure
   const activeJobOpenings = (storeData?.recruitmentJobs || []).filter(j => j.status === 'Open');
