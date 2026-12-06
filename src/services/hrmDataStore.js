@@ -2850,13 +2850,51 @@ export class HrmDataEngine {
     if (!emp) throw new Error('Employee not found.');
     const doc = emp.documents?.find(d => d.id === docId);
     if (!doc) throw new Error('Document not found.');
+    doc.status = 'Verified';
     doc.verificationStatus = 'Verified';
     doc.verifiedBy = hrUserName;
-    doc.verifiedAt = new Date().toISOString();
+    doc.verifiedAt = new Date().toISOString().split('T')[0];
+    doc.rejectionReason = null;
     this.logAudit('DOCUMENT_VERIFIED', '360 Profile', hrUserName, hrUserId, `Verified document ${doc.documentName} for ${emp.name}`);
     this.saveData();
     this.syncDocToFirebase('employees', emp.id, emp);
     return doc;
+  }
+
+  rejectEmployeeDocument(id, docId, reason, hrUserId, hrUserName) {
+    const emp = this.data.employees.find(e => e.id === id || e.employeeId === id);
+    if (!emp) throw new Error('Employee not found.');
+    const doc = emp.documents?.find(d => d.id === docId);
+    if (!doc) throw new Error('Document not found.');
+    const trimmedReason = String(reason || '').trim();
+    if (!trimmedReason) throw new Error('Rejection reason is required.');
+
+    doc.status = 'Rejected';
+    doc.verificationStatus = 'Rejected';
+    doc.verifiedBy = hrUserName;
+    doc.verifiedAt = new Date().toISOString().split('T')[0];
+    doc.rejectionReason = trimmedReason;
+    this.logAudit('DOCUMENT_REJECTED', '360 Profile', hrUserName, hrUserId, `Rejected document ${doc.documentName} for ${emp.name}: ${trimmedReason}`);
+    this.saveData();
+    this.syncDocToFirebase('employees', emp.id, emp);
+    return doc;
+  }
+
+  deleteEmployeeDocuments(id, docIds = [], hrUserId, hrUserName) {
+    const emp = this.data.employees.find(e => e.id === id || e.employeeId === id);
+    if (!emp) throw new Error('Employee not found.');
+    if (hrUserId) {
+      this.validateActionAuthorization('UPDATE_EMPLOYEE', hrUserId, { employee: emp, updates: { deletedDocIds: docIds } });
+    }
+    const idSet = new Set(docIds);
+    const beforeCount = (emp.documents || []).length;
+    emp.documents = (emp.documents || []).filter(d => !idSet.has(d.id));
+    const removedCount = beforeCount - emp.documents.length;
+
+    this.logAudit('DOCUMENTS_DELETED', '360 Profile', hrUserName, hrUserId, `Removed ${removedCount} document(s) from ${emp.name} (${emp.employeeId})`);
+    this.saveData();
+    this.syncDocToFirebase('employees', emp.id, emp);
+    return removedCount;
   }
 
   // --- 4. Payroll Operations ---

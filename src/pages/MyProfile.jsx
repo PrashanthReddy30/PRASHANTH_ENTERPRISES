@@ -270,7 +270,11 @@ export function MyProfile() {
             category: docCategory,
             documentName: file.name,
             fileUrl: reader.result,
-            verificationStatus: 'Pending'
+            fileType: file.type || '',
+            fileSize: file.size || 0,
+            status: 'Pending',
+            verificationStatus: 'Pending',
+            rejectionReason: null
           },
           liveEmployee.id,
           liveEmployee.name
@@ -944,8 +948,9 @@ export function MyProfile() {
 
           <div className="space-y-2.5">
             {documentsList.map((docItem, idx) => {
-              const isVerified = String(docItem.verificationStatus || '').toLowerCase().includes('verified') &&
-                                 !String(docItem.verificationStatus || '').toLowerCase().includes('pending');
+              const docStatus = docItem.status || docItem.verificationStatus || 'Pending';
+              const isVerified = docStatus === 'Verified';
+              const isRejected = docStatus === 'Rejected';
               return (
                 <div
                   key={docItem.id || idx}
@@ -962,19 +967,38 @@ export function MyProfile() {
                           className={`rounded-full px-2 py-0.5 text-[10px] font-bold border ${
                             isVerified
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                              : isRejected
+                                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                : 'bg-amber-50 text-amber-800 border-amber-200'
                           }`}
                         >
-                          {isVerified ? 'Verified' : 'Pending'}
+                          {isVerified ? 'Verified' : isRejected ? 'Rejected' : 'Pending'}
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-500 truncate mt-0.5">
                         {docItem.documentName} • Uploaded: {docItem.uploadDate || 'N/A'}
                       </p>
+                      {isRejected && docItem.rejectionReason && (
+                        <p className="mt-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-medium text-rose-700">
+                          <strong>Rejection Reason:</strong> {docItem.rejectionReason} — Please re-upload a valid document.
+                        </p>
+                      )}
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
+                    {isRejected && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDocCategory(docItem.category || 'Offer Letter');
+                          docUploadInputRef.current?.click();
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-700 cursor-pointer"
+                      >
+                        <Upload className="h-3.5 w-3.5" /> Re-upload
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setPreviewDoc(docItem)}

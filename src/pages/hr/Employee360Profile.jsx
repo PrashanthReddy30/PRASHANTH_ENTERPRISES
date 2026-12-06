@@ -75,9 +75,35 @@ export function Employee360Profile({ employeeId: propEmployeeId, onBack: propOnB
   const canAccessPayroll = permissions.hasPayrollAccess(employee);
   const isFinanceAuthorized = canAccessPayroll;
 
+  // Role-Based Document Verification RBAC helper
+  const canVerifyEmployeeDocuments = (actor, targetEmp) => {
+    if (!actor || !targetEmp) return false;
+    if (permissions?.isGlobalAdmin) return true;
+    const actorRole = actor.id === 'PE000'
+      ? 'Global Admin'
+      : (actor.roleTier || actor.systemRole || 'Employee');
+
+    if (actorRole === 'Global Admin' || actorRole === 'Central HR' || actorRole === 'HR Admin') {
+      return true;
+    }
+    if (actorRole === 'Branch HR') {
+      const actorBranch = String(actor.branchScope || actor.branch || '').trim().toLowerCase();
+      const targetBranch = String(targetEmp.branch || '').trim().toLowerCase();
+      return Boolean(actorBranch && targetBranch && actorBranch === targetBranch);
+    }
+    return false;
+  };
+
+  const canVerifyDocs = canVerifyEmployeeDocuments(currentUser, employee);
+
   // Active Tab (13 tabs)
   const [activeTab, setActiveTab] = useState('overview');
   const [toastMessage, setToastMessage] = useState(null);
+  const [rejectDocModal, setRejectDocModal] = useState(null); // { id, documentName, category }
+  const [rejectionReasonInput, setRejectionReasonInput] = useState('');
+  const [previewDocModal, setPreviewDocModal] = useState(null);
+  const [isEditingDocs, setIsEditingDocs] = useState(false);
+  const [selectedDocIds, setSelectedDocIds] = useState([]);
 
   // Modals
   const [showEditPersonalModal, setShowEditPersonalModal] = useState(false);
@@ -296,10 +322,90 @@ export function Employee360Profile({ employeeId: propEmployeeId, onBack: propOnB
   const handleVerifyDocument = (docId) => {
     try {
       hrmStore.verifyEmployeeDocument(employee.id, docId, currentUser.id, currentUser.name);
-      showToast('Document marked as legally verified by HR.');
+      showToast('Document marked as Verified by HR.');
     } catch (err) {
       alert(err.message);
     }
+  };
+
+  const handleConfirmRejectDocument = (e) => {
+    e.preventDefault();
+    if (!rejectDocModal) return;
+    if (!rejectionReasonInput.trim()) {
+      alert('Please enter a rejection reason.');
+      return;
+    }
+    try {
+      hrmStore.rejectEmployeeDocument(
+        employee.id,
+        rejectDocModal.id,
+        rejectionReasonInput.trim(),
+        currentUser.id,
+        currentUser.name
+      );
+      showToast(`Document "${rejectDocModal.documentName}" marked as Rejected.`);
+      setRejectDocModal(null);
+      setRejectionReasonInput('');
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleToggleDocSelection = (docId) => {
+    setSelectedDocIds((prev) =>
+      prev.includes(docId) ? prev.filter((id) => id !== docId) : [...prev, docId]
+    );
+  };
+
+  const handleToggleAllDocs = () => {
+    const allIds = (employee?.documents || []).map((d) => d.id);
+    if (selectedDocIds.length === allIds.length && allIds.length > 0) {
+      setSelectedDocIds([]);
+    } else {
+      setSelectedDocIds(allIds);
+    }
+  };
+
+  const handleDeleteSelectedDocs = () => {
+    if (selectedDocIds.length === 0) return;
+    if (!window.confirm(`Permanently remove ${selectedDocIds.length} selected document(s) from ${employee.name}'s record?`)) {
+      return;
+    }
+    try {
+      const removed = hrmStore.deleteEmployeeDocuments(
+        employee.id,
+        selectedDocIds,
+        currentUser.id,
+        currentUser.name
+      );
+      setSelectedDocIds([]);
+      setIsEditingDocs(false);
+      showToast(`Removed ${removed} document(s) and synced to Firestore.`);
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleDownloadEmployeeDoc = (docItem) => {
+    if (docItem?.fileUrl && String(docItem.fileUrl).startsWith('data:')) {
+      const a = document.createElement('a');
+      a.href = docItem.fileUrl;
+      a.download = docItem.documentName || `${docItem.category}.pdf`;
+      a.click();
+      return;
+    }
+    if (docItem?.fileUrl && String(docItem.fileUrl).startsWith('http')) {
+      window.open(docItem.fileUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    const content = `PRASHANTH ENTERPRISES - PERSONNEL DOSSIER RECORD\n\nEmployee: ${employee?.name} (${employee?.employeeId || employee?.id})\nBranch: ${employee?.branch || 'Hyderabad'}\nCategory: ${docItem?.category}\nDocument: ${docItem?.documentName}\nUploaded On: ${docItem?.uploadDate || 'N/A'}\nStatus: ${docItem?.status || docItem?.verificationStatus || 'Pending'}\nVerified By: ${docItem?.verifiedBy || 'Pending'}\n`;
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = docItem?.documentName || `${docItem?.category || 'Document'}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   // NEW handlers
@@ -1413,19 +1519,61 @@ export function Employee360Profile({ employeeId: propEmployeeId, onBack: propOnB
             </div>
           ) : (
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-5">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">Personnel Dossier & Document Verification</h3>
+                  <h3 className="text-base font-bold text-slate-900">Personnel Dossier &amp; Document Verification</h3>
                   <p className="text-xs text-slate-500">Official statutory proofs, contracts, and employment letters.</p>
                 </div>
                 {canEdit && (
-                  <button
-                    onClick={() => setShowUploadDocModal(true)}
-                    className="flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 shadow-2xs"
-                  >
-                    <Upload className="h-4 w-4" />
-                    <span>Upload Document</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!isEditingDocs ? (
+                      <>
+                        {(employee.documents || []).length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedDocIds([]);
+                              setIsEditingDocs(true);
+                            }}
+                            className="flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+                          >
+                            <Edit3 className="h-3.5 w-3.5 text-slate-500" />
+                            <span>Edit</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setShowUploadDocModal(true)}
+                          className="flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 shadow-2xs"
+                        >
+                          <Upload className="h-4 w-4" />
+                          <span>Upload Document</span>
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          disabled={selectedDocIds.length === 0}
+                          onClick={handleDeleteSelectedDocs}
+                          className="flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                          <span>Remove Selected ({selectedDocIds.length})</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedDocIds([]);
+                            setIsEditingDocs(false);
+                          }}
+                          className="flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+                        >
+                          <span>Cancel</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
                 )}
               </div>
 
@@ -1433,6 +1581,17 @@ export function Employee360Profile({ employeeId: propEmployeeId, onBack: propOnB
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 uppercase">
+                      {isEditingDocs && (
+                        <th className="py-2.5 px-3 w-10 text-center">
+                          <input
+                            type="checkbox"
+                            aria-label="Select all documents"
+                            checked={(employee.documents || []).length > 0 && selectedDocIds.length === (employee.documents || []).length}
+                            onChange={handleToggleAllDocs}
+                            className="h-3.5 w-3.5 rounded border-slate-300 text-brand-600 cursor-pointer"
+                          />
+                        </th>
+                      )}
                       <th className="py-2.5 px-3">Category</th>
                       <th className="py-2.5 px-3">File Name</th>
                       <th className="py-2.5 px-3">Uploaded On</th>
@@ -1444,42 +1603,82 @@ export function Employee360Profile({ employeeId: propEmployeeId, onBack: propOnB
                   <tbody className="divide-y divide-slate-100">
                     {(employee.documents || []).length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="text-center py-6 text-slate-400">No documents uploaded.</td>
+                        <td colSpan={isEditingDocs ? 7 : 6} className="text-center py-6 text-slate-400">No documents uploaded.</td>
                       </tr>
                     ) : (
-                      employee.documents.map(doc => (
-                        <tr key={doc.id} className="hover:bg-slate-50/50">
-                          <td className="py-2.5 px-3 font-semibold text-slate-800">{doc.category}</td>
-                          <td className="py-2.5 px-3 font-mono font-medium text-brand-600">{doc.documentName}</td>
-                          <td className="py-2.5 px-3 text-slate-500 font-mono">{doc.uploadDate}</td>
-                          <td className="py-2.5 px-3">
-                            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                              doc.verificationStatus === 'Verified' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                            }`}>
-                              {doc.verificationStatus}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-3 text-slate-600">{doc.verifiedBy || 'Pending'}</td>
-                          <td className="py-2.5 px-3 text-right">
-                            <div className="flex items-center justify-end gap-2">
-                              <button
-                                onClick={() => showToast(`Previewing verified document: ${doc.documentName}`)}
-                                className="text-xs font-semibold text-brand-600 hover:underline"
-                              >
-                                Preview
-                              </button>
-                              {canEdit && doc.verificationStatus !== 'Verified' && (
-                                <button
-                                  onClick={() => handleVerifyDocument(doc.id)}
-                                  className="rounded bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-emerald-700"
-                                >
-                                  Verify
-                                </button>
+                      employee.documents.map(doc => {
+                        const docStatus = doc.status || doc.verificationStatus || 'Pending';
+                        const isPending = docStatus === 'Pending' || docStatus === 'Pending Verification';
+                        const isChecked = selectedDocIds.includes(doc.id);
+                        const statusPillClass =
+                          docStatus === 'Verified'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : docStatus === 'Rejected'
+                              ? 'bg-rose-100 text-rose-800'
+                              : 'bg-amber-100 text-amber-800';
+
+                        return (
+                          <tr key={doc.id} className={`hover:bg-slate-50/50 ${isChecked ? 'bg-rose-50/40' : ''}`}>
+                            {isEditingDocs && (
+                              <td className="py-2.5 px-3 text-center">
+                                <input
+                                  type="checkbox"
+                                  aria-label={`Select ${doc.documentName}`}
+                                  checked={isChecked}
+                                  onChange={() => handleToggleDocSelection(doc.id)}
+                                  className="h-3.5 w-3.5 rounded border-slate-300 text-rose-600 cursor-pointer"
+                                />
+                              </td>
+                            )}
+                            <td className="py-2.5 px-3 font-semibold text-slate-800">{doc.category}</td>
+                            <td className="py-2.5 px-3 font-mono font-medium text-brand-600">{doc.documentName}</td>
+                            <td className="py-2.5 px-3 text-slate-500 font-mono">{doc.uploadDate}</td>
+                            <td className="py-2.5 px-3">
+                              <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${statusPillClass}`}>
+                                {docStatus}
+                              </span>
+                              {docStatus === 'Rejected' && doc.rejectionReason && (
+                                <p className="text-[10px] text-rose-600 mt-1 max-w-[200px]">
+                                  Reason: {doc.rejectionReason}
+                                </p>
                               )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-600">{doc.verifiedBy || 'Pending'}</td>
+                            <td className="py-2.5 px-3 text-right">
+                              <div className="flex items-center justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewDocModal(doc)}
+                                  className="text-xs font-semibold text-brand-600 hover:underline"
+                                >
+                                  Preview
+                                </button>
+                                {canVerifyDocs && isPending && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleVerifyDocument(doc.id)}
+                                      className="rounded bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-emerald-700 transition"
+                                    >
+                                      Approve
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setRejectionReasonInput('');
+                                        setRejectDocModal(doc);
+                                      }}
+                                      className="rounded bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-rose-700 transition"
+                                    >
+                                      Reject
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
@@ -1832,6 +2031,29 @@ export function Employee360Profile({ employeeId: propEmployeeId, onBack: propOnB
                   <option>Bank Documents</option>
                   <option>Other Documents</option>
                 </select>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Attach File (Image / PDF)</label>
+                <input
+                  type="file"
+                  accept="image/*,.pdf"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      setNewDocForm((prev) => ({
+                        ...prev,
+                        documentName: file.name,
+                        fileUrl: reader.result,
+                        fileType: file.type || '',
+                        fileSize: file.size || 0
+                      }));
+                    };
+                    reader.readAsDataURL(file);
+                  }}
+                  className="w-full rounded-xl border border-slate-300 p-2 text-xs font-medium bg-white"
+                />
               </div>
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Document File Name *</label>
@@ -2189,6 +2411,174 @@ export function Employee360Profile({ employeeId: propEmployeeId, onBack: propOnB
           </div>
         </div>
       )}
+
+      {/* MODAL: REJECT DOCUMENT WITH REASON */}
+      {rejectDocModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Reject Document</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {rejectDocModal.category} — {rejectDocModal.documentName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRejectDocModal(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmRejectDocument} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Rejection Reason <span className="text-rose-600">*</span>
+                </label>
+                <textarea
+                  rows="3"
+                  required
+                  autoFocus
+                  placeholder="Specify why this document is rejected (e.g., blurred scan, expired ID, mismatched name)..."
+                  value={rejectionReasonInput}
+                  onChange={(e) => setRejectionReasonInput(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 p-2.5 font-medium outline-none focus:border-rose-500"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setRejectDocModal(null)}
+                  className="rounded-xl border border-slate-300 px-4 py-2 font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-rose-600 px-4 py-2 font-semibold text-white hover:bg-rose-700"
+                >
+                  Confirm Rejection
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: DOCUMENT PREVIEW (IMAGES, PDFs & STATUTORY RECORDS) */}
+      {previewDocModal && (() => {
+        const url = String(previewDocModal.fileUrl || '');
+        const fName = String(previewDocModal.documentName || '').toLowerCase();
+        const fType = String(previewDocModal.fileType || '').toLowerCase();
+        const isImage = url.startsWith('data:image/') || fType.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(fName);
+        const isPdf = url.startsWith('data:application/pdf') || fType === 'application/pdf' || /\.pdf$/i.test(fName);
+        const docStatus = previewDocModal.status || previewDocModal.verificationStatus || 'Pending';
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 overflow-y-auto">
+            <div className="w-full max-w-3xl rounded-2xl bg-white p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 my-6">
+              <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm sm:text-base font-bold text-slate-900">{previewDocModal.category}</h3>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        docStatus === 'Verified'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : docStatus === 'Rejected'
+                            ? 'bg-rose-100 text-rose-800'
+                            : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {docStatus}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 font-mono truncate mt-0.5">
+                    {previewDocModal.documentName} • Uploaded: {previewDocModal.uploadDate || 'N/A'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPreviewDocModal(null)}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 shrink-0"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
+                {url && isImage ? (
+                  <img
+                    src={url}
+                    alt={previewDocModal.documentName}
+                    className="max-h-[65vh] max-w-full object-contain mx-auto rounded-lg border border-slate-200 bg-white shadow-xs"
+                  />
+                ) : url && isPdf ? (
+                  <iframe
+                    src={url}
+                    title={previewDocModal.documentName}
+                    className="w-full h-[65vh] rounded-lg border border-slate-200 bg-white"
+                  />
+                ) : url ? (
+                  <iframe
+                    src={url}
+                    title={previewDocModal.documentName}
+                    className="w-full h-[60vh] rounded-lg border border-slate-200 bg-white"
+                  />
+                ) : (
+                  <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-3 text-xs text-slate-700">
+                    <div className="flex items-center gap-2 text-brand-700 font-bold text-sm">
+                      <FileText className="h-5 w-5" />
+                      <span>Statutory Personnel Record Summary</span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                      <div><span className="text-slate-400 block text-[10px] uppercase">Employee</span><strong>{employee?.name} ({employee?.employeeId || employee?.id})</strong></div>
+                      <div><span className="text-slate-400 block text-[10px] uppercase">Branch / Dept</span><strong>{employee?.branch || 'Hyderabad'} • {employee?.department || 'N/A'}</strong></div>
+                      <div><span className="text-slate-400 block text-[10px] uppercase">Document Category</span><strong>{previewDocModal.category}</strong></div>
+                      <div><span className="text-slate-400 block text-[10px] uppercase">Verified By</span><strong>{previewDocModal.verifiedBy || 'Pending Verification'}</strong></div>
+                    </div>
+                    <p className="text-[11px] text-slate-500 italic pt-2">
+                      Seeded statutory record — upload a PDF or image attachment to preview the scanned document directly here.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                {url && (
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    <span>Open in New Tab</span>
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleDownloadEmployeeDoc(previewDocModal)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-700"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Download</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewDocModal(null)}
+                  className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
