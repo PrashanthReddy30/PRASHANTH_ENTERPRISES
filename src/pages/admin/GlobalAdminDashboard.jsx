@@ -88,7 +88,7 @@ export function GlobalAdminDashboard() {
                 Corporate Governance Center
               </span>
               <span className="flex items-center gap-1.5 text-xs text-emerald-400 font-medium">
-                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span className="h-2 w-2 rounded-full bg-emerald-400"></span>
                 Matrix Intranet Network: 100% Operational
               </span>
             </div>

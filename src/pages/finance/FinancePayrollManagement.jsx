@@ -689,7 +689,7 @@ export function FinancePayrollManagement() {
       <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
             Payroll Engine: Active & HR-Synced
           </span>
           <span className="inline-flex items-center gap-1 rounded-md bg-brand-50 border border-brand-200 px-2 py-0.5 text-[11px] font-bold text-brand-700">
