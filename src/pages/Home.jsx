@@ -929,13 +929,19 @@ export function Home() {
                     {item.posterUrl && (
                       <div 
                         onClick={() => setSelectedPosterModal(item)}
-                        className="cursor-pointer rounded-lg overflow-hidden border border-slate-200 group relative"
+                        className="cursor-pointer rounded-lg overflow-hidden border border-slate-200 bg-slate-950/95 group relative"
                       >
-                        <img src={item.posterUrl} alt="Poster" className="w-full h-32 object-cover group-hover:scale-105 transition-all" />
-                        <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1">
+                        <img src={item.posterUrl} alt={`${item.employeeName} Celebration Poster`} className="w-full h-auto object-contain mx-auto block" />
+                        <div className="absolute inset-0 bg-slate-900/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1 pointer-events-none">
                           <Eye className="w-3.5 h-3.5" /> View Poster
                         </div>
                       </div>
+                    )}
+
+                    {(item.message || item.description || item.caption) && (
+                      <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-line break-words">
+                        {item.message || item.description || item.caption}
+                      </p>
                     )}
 
                     <div className="flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-200">
