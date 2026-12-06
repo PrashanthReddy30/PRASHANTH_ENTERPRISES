@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { 
   CheckCircle2, 
-  Clock, 
   Users, 
   AlertCircle, 
   ArrowRight, 
@@ -29,7 +28,6 @@ import {
 } from 'lucide-react';
 import { 
   currentUser, 
-  pendingTasks, 
   newJoinees, 
   employeeCelebrations as initialCelebrations 
 } from '../data/mockData';
@@ -268,41 +266,15 @@ export function Home() {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Welcome Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-brand-900 via-brand-800 to-indigo-900 p-5 sm:p-7 text-white shadow-lg">
-        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-brand-700/60 px-3 py-1 text-xs font-semibold text-brand-200 backdrop-blur-xs">
-              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-              <span>Prashanth Enterprises HRM • Intranet Edition</span>
-            </div>
-            <h1 className="mt-2 text-xl sm:text-2xl font-extrabold tracking-tight">
-              Good evening, {activeUser?.name || 'Team Member'}! 👋
-            </h1>
-            <p className="mt-1 text-xs sm:text-sm text-brand-200 max-w-xl">
-              Welcome back to your workspace dashboard. All services are connected to the local office Matrix Biometric server (192.168.1.240).
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <Link
-              to="/me"
-              className="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur transition"
-            >
-              <Clock className="h-4 w-4 text-emerald-400" />
-              <span>View Attendance Log</span>
-            </Link>
-            <Link
-              to="/inbox"
-              className="inline-flex items-center gap-2 rounded-xl bg-brand-500 hover:bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white shadow-md shadow-brand-950/20 transition"
-            >
-              <span>{pendingTasks.length} Pending Tasks</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-brand-900 via-brand-800 to-indigo-900 px-5 py-3.5 sm:px-6 sm:py-4 text-white shadow-md">
+        <div className="relative z-10 flex items-center">
+          <h1 className="text-lg sm:text-xl font-extrabold tracking-tight leading-snug">
+            Good morning, {activeUser?.name || 'Prashanth Reddy'}!
+          </h1>
         </div>
 
-        {/* Background decorative flare */}
-        <div className="absolute -right-10 -bottom-10 h-48 w-48 rounded-full bg-brand-500/20 blur-3xl pointer-events-none" />
+        {/* Subtle decorative flare */}
+        <div className="absolute -right-8 -bottom-8 h-28 w-28 rounded-full bg-brand-500/20 blur-2xl pointer-events-none" />
       </div>
 
       {/* ======================================================== */}
