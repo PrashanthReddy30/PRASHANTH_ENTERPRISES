@@ -302,15 +302,10 @@ export function Home() {
             </div>
 
             {/* Visual Festival Poster / Banner */}
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-amber-600 via-orange-600 to-rose-700 p-5 text-white shadow-md">
-              {/* Decorative background festive glow */}
-              <div className="absolute -right-6 -top-6 h-28 w-28 rounded-full bg-yellow-300/30 blur-2xl pointer-events-none" />
-              <div className="absolute -left-6 -bottom-6 h-28 w-28 rounded-full bg-rose-900/40 blur-2xl pointer-events-none" />
-              <div className="absolute right-0 top-0 bottom-0 w-2/3 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.22),transparent_70%)] pointer-events-none" />
-
+            <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-amber-600 to-orange-700 p-5 text-white shadow-xs">
               <div className="relative z-10 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-black/30 backdrop-blur-md px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-200 border border-white/20">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-black/25 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-100 border border-white/20">
                     <Sparkles className="h-3 w-3 text-amber-300" />
                     <span>{upcomingFestival.badge}</span>
                   </span>
