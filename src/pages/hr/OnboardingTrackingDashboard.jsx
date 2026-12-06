@@ -492,18 +492,112 @@ export function OnboardingTrackingDashboard() {
                       {/* Status */}
                       <td className="py-3.5 px-4">
                         <span className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-bold ${
-                          c.status === 'Onboarding Completed'
+                          isJoiningConfirmedCase(c)
                             ? 'bg-emerald-100 text-emerald-800'
-                            : c.status === 'Verification Completed'
-                            ? 'bg-purple-100 text-purple-800'
-                            : c.status === 'Documents Submitted'
-                            ? 'bg-amber-100 text-amber-800'
-                            : c.status === 'Invitation Sent'
+                            : c.status === 'Accepted'
+                            ? 'bg-teal-100 text-teal-800'
+                            : ['Letter Sent', 'Invitation Sent', 'Acceptance Pending'].includes(c.status)
                             ? 'bg-blue-100 text-blue-800'
-                            : 'bg-slate-100 text-slate-700'
+                            : ['Pending Approval', 'Verification Completed', 'Documents Verified'].includes(c.status)
+                            ? 'bg-purple-100 text-purple-800'
+                            : 'bg-amber-100 text-amber-800'
                         }`}>
                           {c.status}
                         </span>
+                      </td>
+
+                      {/* Pending Action (1-Click Stage Progression) */}
+                      <td className="py-3.5 px-4">
+                        {workflowStage === 'DOCS_PENDING' && (
+                          <div className="space-y-1.5">
+                            <span className="inline-block rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+                              {pendingDocsCount > 0 ? `${pendingDocsCount} Docs Pending` : 'Docs Pending'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleVerifyAllDocs(c)}
+                              className="flex items-center gap-1 rounded-lg bg-amber-600 hover:bg-amber-700 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-2xs transition whitespace-nowrap"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>Verify Documents</span>
+                            </button>
+                          </div>
+                        )}
+
+                        {workflowStage === 'LETTERS_PENDING' && (
+                          <div className="space-y-1.5">
+                            <span className="inline-block rounded-full bg-purple-50 border border-purple-200 px-2 py-0.5 text-[10px] font-bold text-purple-700">
+                              Letter Pending
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleGenerateAndSendLetter(c)}
+                              className="flex items-center gap-1 rounded-lg bg-purple-600 hover:bg-purple-700 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-2xs transition whitespace-nowrap"
+                            >
+                              <Send className="w-3.5 h-3.5" />
+                              <span>Generate &amp; Send Letter</span>
+                            </button>
+                          </div>
+                        )}
+
+                        {workflowStage === 'ACCEPTANCE_PENDING' && (
+                          <div className="space-y-1.5">
+                            <span className="inline-block rounded-full bg-orange-50 border border-orange-200 px-2 py-0.5 text-[10px] font-bold text-orange-700">
+                              Awaiting Acceptance
+                            </span>
+                            <div className="flex flex-wrap items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleMarkAccepted(c)}
+                                className="flex items-center gap-1 rounded-lg bg-blue-600 hover:bg-blue-700 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-2xs transition whitespace-nowrap"
+                              >
+                                <PenTool className="w-3 h-3" />
+                                <span>Mark Accepted</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleResendEmail(c.id)}
+                                className="rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2 py-1.5 text-[10px] font-semibold text-slate-600 transition whitespace-nowrap"
+                              >
+                                Resend Reminder
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {workflowStage === 'ACCEPTED' && (
+                          <div className="space-y-1.5">
+                            <span className="inline-block rounded-full bg-teal-50 border border-teal-200 px-2 py-0.5 text-[10px] font-bold text-teal-700">
+                              Ready to Join
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleCompleteAndActivate(c.id)}
+                              disabled={isProcessing}
+                              className="flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-2xs transition whitespace-nowrap"
+                            >
+                              <Sparkles className="w-3.5 h-3.5" />
+                              <span>Confirm Joining (Activate 360)</span>
+                            </button>
+                          </div>
+                        )}
+
+                        {workflowStage === 'JOINING_CONFIRMED' && (
+                          <div className="space-y-1.5">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                              <CheckCircle2 className="w-3 h-3" /> Activated in 360
+                            </span>
+                            <div>
+                              <Link
+                                to={employeeProfileId ? `/hr/employees/${employeeProfileId}/profile` : '/hr/employees'}
+                                className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline whitespace-nowrap"
+                              >
+                                <span>View Employee 360</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </Link>
+                            </div>
+                          </div>
+                        )}
                       </td>
 
                       {/* Documents Progress */}
