@@ -31,12 +31,21 @@ import {
   ChevronRight,
   User,
   Sparkles,
-  Printer
+  Printer,
+  Pencil,
+  RotateCcw,
+  Settings2,
+  ArrowRight,
+  AlertTriangle,
+  RefreshCw
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { 
   calculateSalaryBreakup, 
+  DEFAULT_SALARY_RULES,
+  MAIN_ONBOARDING_LETTERS,
+  downloadLetterPrintPdf,
   DEFAULT_ONBOARDING_TEMPLATES, 
   populateDocumentText, 
   generateOnboardingEmailHtml 
@@ -74,136 +83,118 @@ export function NewEmployeeOnboarding() {
     initialCase = existingCases.find(c => c.candidateId === candidateIdParam);
   }
 
-  // Fallback to first existing case or draft
-  if (!initialCase && existingCases.length > 0) {
-    initialCase = existingCases[0];
-  }
-
   const [onboardingCase, setOnboardingCase] = useState(() => {
     if (initialCase) return JSON.parse(JSON.stringify(initialCase));
-    // Default Fallback
+    // Clean manual-entry draft (no unwanted pre-filled candidate names or values)
+    const defaultEmpId = `EMP-${new Date().getFullYear()}-${String((existingCases.length || 0) + 11).padStart(3, '0')}`;
     return {
       id: `ONB-${Date.now()}`,
       token: `onb-tok-${Date.now().toString(36)}`,
-      candidateId: candidateIdParam || 'CAN-NEW',
+      candidateId: candidateIdParam || `CAN-${Date.now().toString().slice(-4)}`,
       status: 'Draft',
       candidateInfo: {
-        name: 'Selected Candidate',
-        email: 'candidate@example.com',
-        phone: '+91 98480 00000',
-        jobTitle: 'Software Engineer',
-        experience: '3 Years',
-        department: 'Information Technology',
-        branch: 'Hyderabad'
+        name: '',
+        email: '',
+        phone: '',
+        jobTitle: '',
+        experience: '',
+        department: storeData.departments?.[0]?.name || 'Information Technology',
+        branch: storeData.branches?.[0]?.name || 'Hyderabad'
       },
       personal: {
-        fullName: 'Selected Candidate',
-        dob: '1996-05-15',
+        fullName: '',
+        dob: '',
         gender: 'Male',
-        personalEmail: 'candidate@example.com',
-        mobile: '+91 98480 00000',
+        personalEmail: '',
+        mobile: '',
         alternatePhone: '',
-        bloodGroup: 'O+ve',
+        bloodGroup: '',
         maritalStatus: 'Single',
-        photograph: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200'
+        photograph: ''
       },
       address: {
-        currentAddress: 'Flat 402, Cyber Residency, Madhapur',
-        permanentAddress: 'Plot 12, Tilak Road, Rajahmundry, Andhra Pradesh',
-        city: 'Hyderabad',
-        state: 'Telangana',
+        currentAddress: '',
+        permanentAddress: '',
+        city: '',
+        state: '',
         country: 'India',
-        pinCode: '500081'
+        pinCode: ''
       },
       employment: {
-        employeeId: 'EMP-2026-011',
+        employeeId: defaultEmpId,
         dateOfJoining: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
-        designation: 'Software Engineer',
-        department: 'Information Technology',
-        deptCode: 'IT',
+        designation: '',
+        department: storeData.departments?.[0]?.name || 'Information Technology',
+        deptCode: storeData.departments?.[0]?.code || 'IT',
         employmentType: 'Full-Time Permanent',
-        workLocation: 'Hyderabad Hub - Tech Floor Bay 4',
-        branch: 'Hyderabad',
-        branchId: 'HYD',
-        reportingManager: 'Rajesh Kannan',
-        reportingManagerId: 'PE003',
+        workLocation: 'Hyderabad Hub',
+        branch: storeData.branches?.[0]?.name || 'Hyderabad',
+        branchId: storeData.branches?.[0]?.id || 'HYD',
+        reportingManager: storeData.employees?.[0]?.name || 'Rajesh Kannan',
+        reportingManagerId: storeData.employees?.[0]?.id || 'PE003',
         employmentCategory: 'Core Engineering',
         probationPeriod: '6 Months',
         noticePeriod: '60 Days',
-        workEmail: 'candidate@prashanthenterprises.in'
+        workEmail: ''
       },
-      salary: calculateSalaryBreakup(1800000),
+      salary: calculateSalaryBreakup(0, DEFAULT_SALARY_RULES, {}),
+      salaryRules: { ...DEFAULT_SALARY_RULES },
+      salaryOverrides: {},
       bank: {
-        accountHolderName: 'Selected Candidate',
-        bankName: 'HDFC Bank Ltd',
-        accountNumber: '5010048291000',
-        ifscCode: 'HDFC0001823',
-        branchName: 'Madhapur Tech Hub Branch'
+        accountHolderName: '',
+        bankName: '',
+        accountNumber: '',
+        ifscCode: '',
+        branchName: ''
       },
       emergencyContact: {
-        name: 'Emergency Contact Person',
-        relationship: 'Parent / Spouse',
-        phone: '+91 98480 99881',
-        address: 'On Record'
+        name: '',
+        relationship: '',
+        phone: '',
+        address: ''
       },
-      education: [
-        {
-          id: 'EDU-1',
-          qualification: 'B.Tech in Computer Science',
-          institution: 'JNTU College of Engineering',
-          yearOfPassing: '2019',
-          percentage: '84.5%',
-          certificateFile: 'BTech_Degree.pdf'
-        }
-      ],
-      previousEmployment: [
-        {
-          id: 'EXP-1',
-          companyName: 'Previous Tech Solutions',
-          designation: 'Software Engineer',
-          duration: '3.5 Years',
-          ctc: 1200000,
-          relievingLetter: 'Relieving_Letter.pdf',
-          experienceCert: 'Experience_Cert.pdf'
-        }
-      ],
+      education: [],
+      previousEmployment: [],
       documents: {
         aadhaar: { name: 'Aadhaar Card', uploaded: false, fileName: '', verified: false, remarks: '' },
         pan: { name: 'PAN Card', uploaded: false, fileName: '', verified: false, remarks: '' },
-        photo: { name: 'Passport Size Photograph', uploaded: true, fileName: 'Candidate_Photo.jpg', verified: false, remarks: '' },
+        photo: { name: 'Passport Size Photograph', uploaded: false, fileName: '', verified: false, remarks: '' },
         education: { name: 'Educational Certificates', uploaded: false, fileName: '', verified: false, remarks: '' },
         previousEmployment: { name: 'Previous Employment Documents', uploaded: false, fileName: '', verified: false, remarks: '' },
         bankProof: { name: 'Bank Proof (Cancelled Cheque / Passbook)', uploaded: false, fileName: '', verified: false, remarks: '' },
         addressProof: { name: 'Address Proof', uploaded: false, fileName: '', verified: false, remarks: '' }
       },
       lettersConfig: {
-        appointmentLetter: { enabled: true, status: 'Ready', signed: false },
-        nda: { enabled: true, status: 'Ready', signed: false },
-        codeOfConduct: { enabled: true, status: 'Ready', signed: false },
+        appointmentLetter: { enabled: true, sendStatus: 'Pending', sentAt: null, sentTo: null, signed: false },
+        nda: { enabled: true, sendStatus: 'Pending', sentAt: null, sentTo: null, signed: false },
+        codeOfConduct: { enabled: true, sendStatus: 'Pending', sentAt: null, sentTo: null, signed: false },
         assetAllocation: {
           enabled: true,
+          sendStatus: 'Pending',
+          sentAt: null,
+          sentTo: null,
           laptopDetails: 'MacBook Pro M3 / 16GB / 512GB SSD',
-          laptopSerial: 'C02XYZ12345M',
+          laptopSerial: '',
           charger: '70W USB-C Power Adapter',
-          idCard: 'PE-ID-2026-011',
-          accessCard: 'HID-RFID-8921',
+          idCard: '',
+          accessCard: '',
           companyPhone: 'N/A',
           issueDate: new Date().toISOString().split('T')[0],
           signed: false
         },
-        joiningReport: { enabled: true, signed: false },
+        joiningReport: { enabled: true, sendStatus: 'Pending', sentAt: null, sentTo: null, signed: false },
         serviceBond: { enabled: false, bondPeriod: '2 Years', bondAmount: 200000, signed: false },
         ipAssignment: { enabled: true, signed: false }
       },
       statutoryForms: {
         pfForm11: { enabled: true, prevUan: '', prevPfNumber: '', signed: false },
         pfForm2: { enabled: true, nomineeName: '', nomineeRelation: '', nomineeShare: '100%', signed: false },
-        esicForm: { enabled: false, eligible: false, reason: 'Gross wages exceed ₹21,000 threshold', signed: false },
+        esicForm: { enabled: false, eligible: false, reason: 'Enter Annual CTC to evaluate ESIC', signed: false },
         bgvConsent: { enabled: true, signed: false }
       },
       emailTracking: {
         sentAt: null,
-        sentTo: 'candidate@example.com',
+        sentTo: '',
         emailSubject: 'Welcome to Prashanth Enterprises – Complete Your Onboarding',
         status: 'Draft'
       },
@@ -211,12 +202,29 @@ export function NewEmployeeOnboarding() {
         employeeSignature: null,
         signedAt: null,
         ipAddress: null,
-        hrSignature: `${currentUser?.name || 'Niharika'} (${currentUser?.role || 'HR Admin'})`,
+        hrSignature: `${currentUser?.name || 'HR Admin'} (${currentUser?.role || 'HR Admin'})`,
         hrSignedAt: new Date().toISOString()
       },
       timeline: []
     };
   });
+
+  // Controlled Annual CTC string state so HR can clear the input completely
+  const [annualCtcInput, setAnnualCtcInput] = useState(() => {
+    const val = initialCase?.salary?.annualCtc;
+    return val !== undefined && val !== null && Number(val) > 0 ? String(val) : '';
+  });
+
+  // Inline Salary Component & Percentage Rule Editing States
+  const [editingSalaryField, setEditingSalaryField] = useState(null); // { key, label, value }
+  const [editingRuleField, setEditingRuleField] = useState(null);     // { key, label, value, ptRule, ptFixedAmount }
+
+  // Letters & Agreements Sending Workflow States
+  const [selectedLetterKey, setSelectedLetterKey] = useState('appointmentLetter');
+  const [sendingLetterKey, setSendingLetterKey] = useState(null);
+  const [expandedSentStatusKey, setExpandedSentStatusKey] = useState(null);
+  const [confirmBulkSend, setConfirmBulkSend] = useState(false);
+  const [lastSentLetterKey, setLastSentLetterKey] = useState(null);
 
   // Sync if candidateIdParam changes
   useEffect(() => {
@@ -224,6 +232,7 @@ export function NewEmployeeOnboarding() {
       try {
         const c = hrmStore.createOrGetOnboardingCase(candidateIdParam, currentUser.name, currentUser.id);
         setOnboardingCase(JSON.parse(JSON.stringify(c)));
+        setAnnualCtcInput(c?.salary?.annualCtc ? String(c.salary.annualCtc) : '');
       } catch (err) {
         console.warn('Could not auto-create case:', err);
       }
@@ -235,29 +244,112 @@ export function NewEmployeeOnboarding() {
     setTimeout(() => setToastMessage(null), 3800);
   };
 
-  // Live recalculate salary breakup when Annual CTC changes
-  const handleCtcChange = (annualCtc) => {
-    const val = Number(annualCtc) || 0;
-    const breakup = calculateSalaryBreakup(val);
+  const recomputeSalaryWithState = (ctcNumeric, rules, overrides) => {
+    const activeRules = { ...DEFAULT_SALARY_RULES, ...(rules || {}) };
+    const activeOverrides = { ...(overrides || {}) };
+    const breakup = calculateSalaryBreakup(ctcNumeric, activeRules, activeOverrides);
     setOnboardingCase(prev => ({
       ...prev,
       salary: breakup,
+      salaryRules: activeRules,
+      salaryOverrides: activeOverrides,
       statutoryForms: {
         ...prev.statutoryForms,
         esicForm: {
           ...prev.statutoryForms?.esicForm,
           enabled: breakup.esiApplicable,
           eligible: breakup.esiApplicable,
-          reason: breakup.esiApplicable ? 'Statutory ESIC Applicable' : 'Monthly gross wages exceed ₹21,000 threshold'
+          reason: breakup.esiApplicable
+            ? 'Statutory ESIC Applicable'
+            : `Monthly gross wages exceed ₹${Number(activeRules.esicThreshold || 21000).toLocaleString('en-IN')} threshold`
         }
       }
     }));
   };
 
+  // Live recalculate salary breakup when Annual CTC changes (never restores deleted value)
+  const handleCtcChange = (rawInput) => {
+    setAnnualCtcInput(rawInput);
+    const cleaned = String(rawInput).trim();
+    const numericVal = cleaned === '' ? 0 : Math.max(0, Number(cleaned) || 0);
+    recomputeSalaryWithState(
+      numericVal,
+      onboardingCase.salaryRules || onboardingCase.salary?.rules || DEFAULT_SALARY_RULES,
+      onboardingCase.salaryOverrides || onboardingCase.salary?.overrides || {}
+    );
+  };
+
+  // Save manually edited salary component override
+  const handleSaveSalaryComponentOverride = () => {
+    if (!editingSalaryField) return;
+    const { key, value } = editingSalaryField;
+    const trimmed = String(value).trim();
+    const currentOverrides = { ...(onboardingCase.salaryOverrides || onboardingCase.salary?.overrides || {}) };
+    if (trimmed === '') {
+      delete currentOverrides[key];
+    } else {
+      currentOverrides[key] = Math.max(0, Math.round(Number(trimmed) || 0));
+    }
+    const ctcNumeric = annualCtcInput.trim() === '' ? 0 : Math.max(0, Number(annualCtcInput) || 0);
+    recomputeSalaryWithState(
+      ctcNumeric,
+      onboardingCase.salaryRules || onboardingCase.salary?.rules || DEFAULT_SALARY_RULES,
+      currentOverrides
+    );
+    setEditingSalaryField(null);
+    showToast('Salary component updated.');
+  };
+
+  const handleResetSalaryOverride = (key) => {
+    const currentOverrides = { ...(onboardingCase.salaryOverrides || onboardingCase.salary?.overrides || {}) };
+    delete currentOverrides[key];
+    const ctcNumeric = annualCtcInput.trim() === '' ? 0 : Math.max(0, Number(annualCtcInput) || 0);
+    recomputeSalaryWithState(
+      ctcNumeric,
+      onboardingCase.salaryRules || onboardingCase.salary?.rules || DEFAULT_SALARY_RULES,
+      currentOverrides
+    );
+    showToast('Restored automatic calculation.');
+  };
+
+  // Save configurable percentage / PT rule
+  const handleSaveSalaryRule = () => {
+    if (!editingRuleField) return;
+    const currentRules = { ...(onboardingCase.salaryRules || onboardingCase.salary?.rules || DEFAULT_SALARY_RULES) };
+    if (editingRuleField.key === 'ptRule') {
+      currentRules.ptRule = editingRuleField.ptRule || 'slab';
+      currentRules.ptFixedAmount = Math.max(0, Math.round(Number(editingRuleField.ptFixedAmount) || 0));
+    } else {
+      currentRules[editingRuleField.key] = Math.max(0, Number(editingRuleField.value) || 0);
+    }
+    const ctcNumeric = annualCtcInput.trim() === '' ? 0 : Math.max(0, Number(annualCtcInput) || 0);
+    recomputeSalaryWithState(
+      ctcNumeric,
+      currentRules,
+      onboardingCase.salaryOverrides || onboardingCase.salary?.overrides || {}
+    );
+    setEditingRuleField(null);
+    showToast('Salary calculation rule updated.');
+  };
+
+  // Required Employee Information Validation
+  const validateRequiredOnboardingInfo = () => {
+    const fullName = String(onboardingCase.personal?.fullName || '').trim();
+    const email = String(onboardingCase.personal?.personalEmail || '').trim();
+    const mobile = String(onboardingCase.personal?.mobile || '').trim();
+    const empId = String(onboardingCase.employment?.employeeId || '').trim();
+    if (!fullName) return 'Employee Full Name is required in Employee Information.';
+    if (!email || !email.includes('@')) return 'A valid Personal Email Address is required in Employee Information.';
+    if (!mobile) return 'Mobile Number is required in Employee Information.';
+    if (!empId) return 'Employee ID is required in Employment Details.';
+    return null;
+  };
+
   // Save as Draft
   const handleSaveDraft = () => {
     try {
-      hrmStore.saveOnboardingDraft(onboardingCase, currentUser.name, currentUser.id);
+      const saved = hrmStore.saveOnboardingDraft(onboardingCase, currentUser.name, currentUser.id);
+      if (saved) setOnboardingCase(JSON.parse(JSON.stringify(saved)));
       showToast('Onboarding details saved as Draft successfully!');
     } catch (err) {
       showToast(`Error saving draft: ${err.message}`, 'error');
@@ -266,6 +358,11 @@ export function NewEmployeeOnboarding() {
 
   // Open Send Onboarding Email Modal & immediately persist token record
   const handleOpenEmailModal = () => {
+    const errMsg = validateRequiredOnboardingInfo();
+    if (errMsg) {
+      showToast(errMsg, 'error');
+      return;
+    }
     try {
       const persisted = hrmStore.ensureOnboardingCasePersisted(
         onboardingCase,
@@ -279,6 +376,125 @@ export function NewEmployeeOnboarding() {
       console.warn('Could not pre-persist onboarding token:', err);
     }
     setShowEmailModal(true);
+  };
+
+  // Individual Letter Status Resolver
+  const getLetterStatus = (letterKey) => {
+    const cfg = onboardingCase.lettersConfig?.[letterKey];
+    if (cfg?.sendStatus === 'Sent' || cfg?.status === 'Sent') return 'Sent';
+    if (cfg?.sendStatus === 'Failed' || cfg?.status === 'Failed') return 'Failed';
+    const validationErr = validateRequiredOnboardingInfo();
+    return validationErr ? 'Pending' : 'Ready to Send';
+  };
+
+  const getNextPendingLetter = (excludeKey = null) => {
+    return MAIN_ONBOARDING_LETTERS.find(
+      (item) => item.key !== excludeKey && getLetterStatus(item.key) !== 'Sent'
+    ) || null;
+  };
+
+  // Send single populated letter (with duplicate-click guard)
+  const handleSendSingleLetter = (letterItem) => {
+    if (sendingLetterKey) return;
+    const validationErr = validateRequiredOnboardingInfo();
+    if (validationErr) {
+      showToast(validationErr, 'error');
+      return;
+    }
+    const recipient = onboardingCase.personal?.personalEmail || onboardingCase.candidateInfo?.email;
+    const isResend = getLetterStatus(letterItem.key) === 'Sent';
+    const confirmed = window.confirm(
+      `${isResend ? 'Resend' : 'Send'} "${letterItem.title}" to ${recipient}?`
+    );
+    if (!confirmed) return;
+
+    setSendingLetterKey(letterItem.key);
+    try {
+      const persisted = hrmStore.ensureOnboardingCasePersisted(
+        onboardingCase,
+        currentUser?.name,
+        currentUser?.id
+      );
+      const updated = hrmStore.sendOnboardingLetter(
+        persisted?.id || onboardingCase.id,
+        letterItem.key,
+        {
+          recipient,
+          letterTitle: letterItem.title,
+          caseData: persisted || onboardingCase
+        },
+        currentUser?.name,
+        currentUser?.id
+      );
+      setOnboardingCase(JSON.parse(JSON.stringify(updated)));
+      setLastSentLetterKey(letterItem.key);
+      showToast(`${letterItem.title} sent to ${recipient}.`);
+    } catch (err) {
+      showToast(`Failed to send ${letterItem.title}: ${err.message}`, 'error');
+    } finally {
+      setSendingLetterKey(null);
+    }
+  };
+
+  // Send all remaining unsent letters (with confirmation)
+  const handleSendAllRemainingLetters = () => {
+    if (sendingLetterKey) return;
+    const validationErr = validateRequiredOnboardingInfo();
+    if (validationErr) {
+      showToast(validationErr, 'error');
+      return;
+    }
+    const remaining = MAIN_ONBOARDING_LETTERS.filter((item) => getLetterStatus(item.key) !== 'Sent');
+    if (remaining.length === 0) {
+      showToast('All mandatory employment letters have already been sent.');
+      return;
+    }
+    const recipient = onboardingCase.personal?.personalEmail;
+    setSendingLetterKey('ALL');
+    try {
+      let currentCase = hrmStore.ensureOnboardingCasePersisted(
+        onboardingCase,
+        currentUser?.name,
+        currentUser?.id
+      );
+      for (const item of remaining) {
+        currentCase = hrmStore.sendOnboardingLetter(
+          currentCase?.id || onboardingCase.id,
+          item.key,
+          {
+            recipient,
+            letterTitle: item.title,
+            caseData: currentCase
+          },
+          currentUser?.name,
+          currentUser?.id
+        );
+      }
+      setOnboardingCase(JSON.parse(JSON.stringify(currentCase)));
+      setConfirmBulkSend(false);
+      setLastSentLetterKey(remaining[remaining.length - 1].key);
+      showToast(`${remaining.length} remaining letter(s) dispatched to ${recipient}.`);
+    } catch (err) {
+      showToast(`Bulk send error: ${err.message}`, 'error');
+    } finally {
+      setSendingLetterKey(null);
+    }
+  };
+
+  const handleDownloadLetterPdf = (letterItem) => {
+    const tpl = templateList.find((t) => t.code === letterItem.code);
+    const text = tpl
+      ? populateDocumentText(tpl.templateText, onboardingCase)
+      : `${letterItem.title}\n\nEmployee: ${onboardingCase.personal?.fullName || ''}`;
+    downloadLetterPrintPdf(`${letterItem.title} - ${onboardingCase.personal?.fullName || 'Employee'}`, text);
+  };
+
+  const handleDownloadAllDocuments = () => {
+    const combined = MAIN_ONBOARDING_LETTERS.map((item) => {
+      const tpl = templateList.find((t) => t.code === item.code);
+      return tpl ? populateDocumentText(tpl.templateText, onboardingCase) : item.title;
+    }).join('\n\n================================================================================\n\n');
+    downloadLetterPrintPdf(`Onboarding Package - ${onboardingCase.personal?.fullName || 'Employee'}`, combined);
   };
 
   // Send Onboarding Email Action
