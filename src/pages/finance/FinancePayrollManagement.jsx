@@ -57,26 +57,32 @@ const WORKFLOW_STEPS = [
 export function FinancePayrollManagement() {
   const { storeData, hrmStore, currentUser, permissions } = useAuth();
 
-  // Strict RBAC Check: Only Finance or Global Admin
+  // Live Role Matrix RBAC Check (Zero Hardcoded Role Locks)
   const roleTier = currentUser?.id === 'PE000'
     ? 'Global Admin'
     : (currentUser?.roleTier || currentUser?.systemRole || 'Employee');
-  const isAuthorized = permissions?.isGlobalAdmin || permissions?.isFinance || roleTier === 'Finance';
+  const financeDeptPerm = permissions?.isGlobalAdmin
+    ? 'Full Access'
+    : (permissions?.getPermission?.(currentUser, 'financeDept') || 'No Access');
+  const isAuthorized = permissions?.isGlobalAdmin || financeDeptPerm === 'Full Access' || financeDeptPerm === 'Audit / View';
+  const isReadOnlyAudit = !permissions?.isGlobalAdmin && financeDeptPerm === 'Audit / View';
 
-  // Finance Sub-Role Toggle for Separation of Duties demonstration
+  // Finance Sub-Role Toggle for Separation of Duties
   const [financeSubRole, setFinanceSubRole] = useState(
-    roleTier === 'Global Admin' ? 'Finance Manager' : 'Finance Manager'
+    isReadOnlyAudit ? 'Finance Accountant' : 'Finance Manager'
   );
 
-  // Authorized Hubs for current user
-  const userBranchScope = permissions?.getBranchScope ? permissions.getBranchScope() : 'All Hubs';
+  // Authorized Hubs for current user (enforces live Matrix BRANCH SCOPE)
+  const userBranchScope = permissions?.getBranchScope ? permissions.getBranchScope() : 'Assigned Hub';
+  const isHubLocked = !permissions?.isGlobalAdmin && userBranchScope !== 'All Hubs' && userBranchScope !== 'Company-Wide';
+  const userBranchName = currentUser?.branchScope || currentUser?.branch || 'Hyderabad';
+  const userBranchId = currentUser?.branchId || (userBranchName === 'Hyderabad' ? 'HYD' : userBranchName === 'Chennai' ? 'CHE' : 'MUM');
   const authorizedHubs = useMemo(() => {
-    if (permissions?.isGlobalAdmin || userBranchScope === 'All Hubs' || userBranchScope === 'Company-Wide') {
+    if (!isHubLocked) {
       return HUB_OPTIONS;
     }
-    const userBranchId = currentUser?.branchId || 'HYD';
     return HUB_OPTIONS.filter(h => h.id === userBranchId);
-  }, [permissions, userBranchScope, currentUser]);
+  }, [isHubLocked, userBranchId]);
 
   // Top Controls & Navigation State
   const [deptModule, setDeptModule] = useState('payroll'); // 'financeDashboard' | 'payroll' | 'accounting' | 'bankingGl' | 'gstReports'
@@ -644,16 +650,18 @@ export function FinancePayrollManagement() {
               <button onClick={() => handleExportCsv('PE_Financial_Trial_Balance')} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700">
                 Export Financial Report (CSV)
               </button>
-              <button onClick={() => { setDeptModule('payroll'); setActiveTab('statutory'); setShowStatutoryEditModal(true); }} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
-                Finance & Statutory Settings
-              </button>
+              {!isReadOnlyAudit && (
+                <button onClick={() => { setDeptModule('payroll'); setActiveTab('statutory'); setShowStatutoryEditModal(true); }} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
+                  Finance &amp; Statutory Settings
+                </button>
+              )}
             </div>
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
             <h3 className="text-base font-bold text-slate-900">Finance Approvals Queue</h3>
             <p className="text-xs text-slate-500">
-              Pending Payroll Authorizations & Employee Expense Reimbursements requiring Finance Manager sign-off.
+              Pending Payroll Authorizations &amp; Employee Expense Reimbursements requiring Finance sign-off.
             </p>
             <div className="space-y-2 text-xs">
               <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 flex items-center justify-between">
@@ -661,9 +669,11 @@ export function FinancePayrollManagement() {
                   <p className="font-bold text-slate-900">Monthly Payroll Authorization ({activeRun.period})</p>
                   <p className="text-[10px] text-slate-500">Status: {activeReview?.status || activeRun.status}</p>
                 </div>
-                <button onClick={() => { setDeptModule('payroll'); setShowWizardModal(true); }} className="rounded-lg bg-brand-600 px-3 py-1.5 text-[11px] font-bold text-white">
-                  Open Approval Wizard
-                </button>
+                {!isReadOnlyAudit && (
+                  <button onClick={() => { setDeptModule('payroll'); setShowWizardModal(true); }} className="rounded-lg bg-brand-600 px-3 py-1.5 text-[11px] font-bold text-white">
+                    Open Approval Wizard
+                  </button>
+                )}
               </div>
               <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 flex items-center justify-between">
                 <div>
@@ -697,11 +707,16 @@ export function FinancePayrollManagement() {
             Statutory Compliance: {statutoryCfg.financialYear}
           </span>
           <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-200 px-2 py-0.5 text-[11px] font-bold text-amber-800">
-            Role: {financeSubRole} ({currentUser?.name})
+            Role: {roleTier} ({currentUser?.name}) • {isReadOnlyAudit ? 'Audit / View (Read-Only)' : 'Full Access'}
           </span>
           <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-            Hub Scope: {userBranchScope}
+            Hub Scope: {isHubLocked ? `${userBranchName} Hub (${userBranchId}) Only` : userBranchScope}
           </span>
+          {isReadOnlyAudit && (
+            <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 border border-rose-200 px-2 py-0.5 text-[11px] font-bold text-rose-700">
+              <Lock className="h-3 w-3" /> Read-Only Audit Mode
+            </span>
+          )}
         </div>
 
         <div className="mt-2.5 flex flex-col xl:flex-row xl:items-end justify-between gap-3">
@@ -720,9 +735,12 @@ export function FinancePayrollManagement() {
             <div className="flex flex-col">
               <label className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-0.5">Authorization Mode</label>
               <select
-                value={financeSubRole}
+                value={isReadOnlyAudit ? 'Finance Accountant' : financeSubRole}
+                disabled={isReadOnlyAudit}
                 onChange={(e) => setFinanceSubRole(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-brand-500"
+                className={`rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold outline-none ${
+                  isReadOnlyAudit ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50 text-slate-700 focus:border-brand-500'
+                }`}
               >
                 <option value="Finance Accountant">Finance Accountant (Review)</option>
                 <option value="Finance Manager">Finance Manager (Authorize)</option>
@@ -748,8 +766,11 @@ export function FinancePayrollManagement() {
               <label className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-0.5">Authorized Hub</label>
               <select
                 value={selectedHub}
+                disabled={isHubLocked}
                 onChange={(e) => setSelectedHub(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-brand-500"
+                className={`rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold outline-none ${
+                  isHubLocked ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50 text-slate-700 focus:border-brand-500'
+                }`}
               >
                 {authorizedHubs.map(h => (
                   <option key={h.id} value={h.id}>{h.label}</option>
@@ -766,13 +787,15 @@ export function FinancePayrollManagement() {
                 <span>Journals ({(storeData.journalEntries || []).length})</span>
               </button>
 
-              <button
-                onClick={() => setShowWizardModal(true)}
-                className="flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-brand-700 transition"
-              >
-                <Play className="h-3.5 w-3.5 fill-current" />
-                <span>RUN MONTHLY PAYROLL</span>
-              </button>
+              {!isReadOnlyAudit && (
+                <button
+                  onClick={() => setShowWizardModal(true)}
+                  className="flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-brand-700 transition"
+                >
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                  <span>RUN MONTHLY PAYROLL</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
