@@ -38,6 +38,18 @@ export function ProtectedRoute({
       return <Navigate to="/finance" replace />;
     }
     isAllowed = permissions.canView('payroll') && permissions.hasPayrollAccess();
+  } else if (module === 'financeDept') {
+    displayModuleName = 'Finance Department Workspace';
+    isAllowed = permissions.canView('financeDept');
+    if (!isAllowed) {
+      return (
+        <Navigate
+          to="/home"
+          state={{ accessDenied: 'Access Denied: Finance Department (/finance-hub) is restricted for your role.' }}
+          replace
+        />
+      );
+    }
   } else if (module === 'recruitment') {
     displayModuleName = 'Hiring & Recruitment Management';
     isAllowed = permissions.canView('recruitment');

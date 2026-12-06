@@ -35,7 +35,7 @@ export function BottomNav() {
   const mainMobileTabs = rawMainMobileTabs.filter(t => t.visible !== false);
 
   const rawMoreModules = [
-    { name: 'Finance Department', path: '/finance-hub/payroll', icon: DollarSign, desc: 'Enterprise Payroll, GL & Statutory', visible: roleTier === 'Finance' || permissions.isGlobalAdmin },
+    { name: 'Finance Department', path: '/finance-hub/payroll', icon: DollarSign, desc: 'Enterprise Payroll, GL & Statutory', visible: permissions.isGlobalAdmin || permissions.canView('financeDept') },
     { name: 'Team', path: '/team', icon: Users, desc: 'Live leave tracking, team calendar & peers', visible: true },
     { name: 'Org & Policies', path: '/org', icon: Building2, desc: 'Directory, Org tree, IT policy-2025, Hiring', visible: true },
     { name: 'Engage', path: '/engage', icon: Megaphone, desc: 'Company announcements, polls & articles', visible: true },

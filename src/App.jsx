@@ -114,10 +114,11 @@ export function App() {
               <Route path="branch-monitor" element={<ProtectedRoute module="branchMonitor"><BranchMonitor /></ProtectedRoute>} />
             </Route>
 
-            {/* 4. Finance / Accountant Portal */}
+            {/* 4. Finance / Accountant Portal (Guarded by Live Role-Based Access Matrix) */}
             <Route path="finance-hub">
               <Route index element={<Navigate to="/finance-hub/payroll" replace />} />
-              <Route path="payroll" element={<ProtectedRoute module="payroll"><FinancePayrollManagement /></ProtectedRoute>} />
+              <Route path="payroll" element={<ProtectedRoute module="financeDept"><FinancePayrollManagement /></ProtectedRoute>} />
+              <Route path="*" element={<ProtectedRoute module="financeDept"><FinancePayrollManagement /></ProtectedRoute>} />
             </Route>
 
             {/* Fallback */}

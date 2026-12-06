@@ -128,7 +128,7 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
       path: '/finance-hub/payroll',
       icon: Landmark,
       description: 'Enterprise Payroll & Accounting',
-      visible: !isGlobalAdmin && hasFinancePortal
+      visible: isGlobalAdmin || permissions?.canView('financeDept')
     },
     {
       name: 'Hiring & Onboarding',

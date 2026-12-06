@@ -268,6 +268,9 @@ export function AuthProvider({ children }) {
       case 'finance':
       case 'pay':
         return !isNone(payVal) && payVal !== 'Self Slips';
+      case 'financeDept':
+      case 'finance-hub':
+        return isGlobalAdmin || (financeDeptVal !== 'No Access' && financeDeptVal !== 'None' && financeDeptVal !== '❌');
       case 'recruitment':
       case 'onboarding':
       case 'rec':
@@ -426,6 +429,7 @@ export function AuthProvider({ children }) {
       attendance: 'att', att: 'att',
       leaves: 'al', al: 'al',
       payroll: 'pay', finance: 'pay', pay: 'pay',
+      financeDept: 'financeDept', financeHub: 'financeDept', 'finance-hub': 'financeDept',
       recruitment: 'rec', onboarding: 'rec', hiring: 'rec', rec: 'rec',
       auditLogs: 'aud', audit: 'aud', aud: 'aud',
       branchMonitor: 'branchMonitor',
@@ -433,8 +437,11 @@ export function AuthProvider({ children }) {
     }[moduleKey];
 
     if (!mapKey) return 'None';
-    if (targetIsGlobal) return mapKey === 'pay' ? 'Full' : 'Full';
+    if (targetIsGlobal) return mapKey === 'financeDept' ? 'Full Access' : 'Full';
     if (userOverrides[mapKey] !== undefined) return userOverrides[mapKey];
+    if (mapKey === 'financeDept') {
+      return row?.financeDept || (normalizeRoleKey(row?.role) === 'finance' ? 'Full Access' : 'No Access');
+    }
     return row?.[mapKey] ?? 'None';
   };
 
@@ -518,6 +525,7 @@ export function AuthProvider({ children }) {
       att: attVal,
       al: alVal,
       pay: payVal,
+      financeDept: financeDeptVal,
       rec: recVal,
       aud: audVal,
       branchMonitor: branchMonitorVal,
