@@ -2,10 +2,109 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  /* Corporate Brand & Neutral Palette */
+  --pe-bg-canvas: #f8fafc;
+  --pe-bg-surface: #ffffff;
+  --pe-bg-subtle: #f1f5f9;
+  --pe-border: #e2e8f0;
+  --pe-border-strong: #cbd5e1;
+
+  --pe-text-primary: #0f172a;
+  --pe-text-secondary: #475569;
+  --pe-text-muted: #64748b;
+
+  --pe-brand: #2563eb;
+  --pe-brand-hover: #1d4ed8;
+  --pe-brand-soft: #eff6ff;
+
+  /* Semantic Status Colors */
+  --pe-success: #15803d;
+  --pe-success-bg: #f0fdf4;
+  --pe-warning: #b45309;
+  --pe-warning-bg: #fffbeb;
+  --pe-danger: #b91c1c;
+  --pe-danger-bg: #fef2f2;
+  --pe-info: #1d4ed8;
+  --pe-info-bg: #eff6ff;
+
+  /* Elevation & Radii */
+  --pe-radius-card: 0.75rem;
+  --pe-radius-control: 0.5rem;
+  --pe-shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --pe-shadow-popover: 0 10px 25px -5px rgb(15 23 42 / 0.1), 0 4px 10px -6px rgb(15 23 42 / 0.06);
+}
+
 @layer base {
+  html {
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    color: var(--pe-text-primary);
+    background-color: var(--pe-bg-canvas);
+  }
+
   body {
     @apply bg-slate-50 text-slate-800 antialiased;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  /* Accessible keyboard focus indicators */
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--pe-brand);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .pe-card {
+    @apply rounded-xl border border-slate-200 bg-white shadow-2xs;
+  }
+
+  .pe-page-header {
+    @apply rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-2xs;
+  }
+
+  .pe-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .pe-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .pe-input {
+    @apply w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 placeholder:text-slate-400 outline-none transition-colors focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15;
+  }
+
+  .pe-table-container {
+    @apply overflow-x-auto rounded-xl border border-slate-200 bg-white;
+  }
+}
+
+@keyframes peFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-fade-in {
+  animation: peFadeIn 150ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
