@@ -31,6 +31,7 @@ import HrSettings from './pages/hr/HrSettings';
 import CelebrationAutomation from './pages/hr/CelebrationAutomation';
 import NewEmployeeOnboarding from './pages/hr/NewEmployeeOnboarding';
 import OnboardingTrackingDashboard from './pages/hr/OnboardingTrackingDashboard';
+import HiringOnboardingHub from './pages/hr/HiringOnboardingHub';
 import {
   DocumentCollectionPage,
   AppointmentLettersPage,
@@ -91,10 +92,10 @@ export function App() {
               <Route path="attendance" element={<ProtectedRoute module="attendance"><AttendanceManagement /></ProtectedRoute>} />
               <Route path="leaves" element={<ProtectedRoute module="leaves"><LeaveManagement /></ProtectedRoute>} />
               <Route path="payroll" element={<ProtectedRoute module="payroll"><PayrollManagement /></ProtectedRoute>} />
-              <Route path="recruitment" element={<ProtectedRoute module="recruitment"><RecruitmentManagement /></ProtectedRoute>} />
-              <Route path="hiring" element={<ProtectedRoute module="recruitment"><RecruitmentManagement /></ProtectedRoute>} />
+              <Route path="recruitment" element={<ProtectedRoute module="recruitment"><HiringOnboardingHub defaultTab="interviews" /></ProtectedRoute>} />
+              <Route path="hiring" element={<ProtectedRoute module="recruitment"><HiringOnboardingHub defaultTab="openings" /></ProtectedRoute>} />
               <Route path="onboarding" element={<ProtectedRoute module="recruitment"><NewEmployeeOnboarding /></ProtectedRoute>} />
-              <Route path="onboarding-tracker" element={<ProtectedRoute module="recruitment"><OnboardingTrackingDashboard /></ProtectedRoute>} />
+              <Route path="onboarding-tracker" element={<ProtectedRoute module="recruitment"><HiringOnboardingHub defaultTab="openings" /></ProtectedRoute>} />
               <Route path="onboarding/documents" element={<ProtectedRoute module="recruitment"><DocumentCollectionPage /></ProtectedRoute>} />
               <Route path="onboarding/letters" element={<ProtectedRoute module="recruitment"><AppointmentLettersPage /></ProtectedRoute>} />
               <Route path="onboarding/agreements" element={<ProtectedRoute module="recruitment"><AgreementsPoliciesPage /></ProtectedRoute>} />

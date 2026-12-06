@@ -28,12 +28,13 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
   const location = useLocation();
   const navigate = useNavigate();
   const [onboardingMenuOpen, setOnboardingMenuOpen] = useState(
-    () => location.pathname.startsWith('/hr/onboarding') || location.pathname === '/hr/recruitment'
+    () => location.pathname.startsWith('/hr/onboarding') || location.pathname === '/hr/recruitment' || location.pathname === '/hr/hiring'
   );
 
   const onboardingSubItems = [
-    { name: 'Onboarding Dashboard', path: '/hr/onboarding-tracker' },
-    { name: 'Selected Candidates', path: '/hr/recruitment' },
+    { name: 'Job Openings', path: '/hr/hiring?tab=openings' },
+    { name: 'Interview Tracking', path: '/hr/hiring?tab=interviews' },
+    { name: 'Onboarding Dashboard', path: '/hr/onboarding-tracker?tab=onboarding' },
     { name: 'New Employee Registration', path: '/hr/onboarding' },
     { name: 'Document Collection', path: '/hr/onboarding/documents' },
     { name: 'Appointment Letter Management', path: '/hr/onboarding/letters' },

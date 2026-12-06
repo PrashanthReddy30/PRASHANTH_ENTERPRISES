@@ -216,7 +216,7 @@ export function EmployeeManagement() {
                   <span>Employee Transfers</span>
                 </button>
                 <button
-                  onClick={() => setShowAddModal(true)}
+                  onClick={() => navigate('/hr/onboarding-tracker?tab=onboarding')}
                   className="flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-700 transition"
                 >
                   <UserPlus className="h-4 w-4" />
