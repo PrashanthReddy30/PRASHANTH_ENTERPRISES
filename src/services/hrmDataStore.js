@@ -2922,7 +2922,7 @@ export class HrmDataEngine {
     this.logAudit('BIOMETRIC_UPDATED', '360 Profile', hrUserName, hrUserId,
       `Biometric ID changed for ${emp.name} (${emp.employeeId}): ${prev} → ${newBiometricId}`);
     this.saveData();
-    this.syncDocToFirebase('employees', emp.id, emp);
+    this.syncEmployeeToFirebase(emp);
     return emp;
   }
 
@@ -2939,7 +2939,7 @@ export class HrmDataEngine {
     this.logAudit('BANK_DETAILS_UPDATED', '360 Profile', hrUserName, hrUserId,
       `Bank details updated for ${emp.name} (${emp.employeeId}): ${summaryParts.join(', ')}`);
     this.saveData();
-    this.syncDocToFirebase('employees', emp.id, emp);
+    this.syncEmployeeToFirebase(emp);
     return emp;
   }
 
@@ -2953,7 +2953,7 @@ export class HrmDataEngine {
     this.logAudit('EMPLOYEE_STATUS_CHANGED', '360 Profile', hrUserName, hrUserId,
       `Status changed for ${emp.name} (${emp.employeeId}): ${prev} → ${newStatus}${reason ? '. Reason: ' + reason : ''}`);
     this.saveData();
-    this.syncDocToFirebase('employees', emp.id, emp);
+    this.syncEmployeeToFirebase(emp);
     return emp;
   }
 
@@ -2984,7 +2984,7 @@ export class HrmDataEngine {
     this.logAudit('PROFILE_OVERVIEW_UPDATED', '360 Profile', hrUserName, hrUserId,
       `Overview updated for ${emp.name} (${emp.employeeId}): ${summaryParts.join(', ')}`);
     this.saveData();
-    this.syncDocToFirebase('employees', emp.id, emp);
+    this.syncEmployeeToFirebase(emp);
     return emp;
   }
 
@@ -3022,7 +3022,7 @@ export class HrmDataEngine {
 
     this.logAudit('EMPLOYEE_EMPLOYMENT_UPDATED', '360 Profile', hrUserName, hrUserId, `Updated employment parameters for ${emp.name} (${emp.employeeId})`);
     this.saveData();
-    this.syncDocToFirebase('employees', emp.id, emp);
+    this.syncEmployeeToFirebase(emp);
     return emp;
   }
 
@@ -3059,7 +3059,7 @@ export class HrmDataEngine {
 
     this.logAudit('MANAGER_REASSIGNED', '360 Profile', hrUserName, hrUserId, `Reassigned manager for ${emp.name} from ${previousManager} to ${targetManager.name}`);
     this.saveData();
-    this.syncDocToFirebase('employees', emp.id, emp);
+    this.syncEmployeeToFirebase(emp);
     return emp;
   }
 
@@ -3074,7 +3074,7 @@ export class HrmDataEngine {
     emp.education.push(newRecord);
     this.logAudit('EDUCATION_ADDED', '360 Profile', hrUserName, hrUserId, `Added qualification ${newRecord.qualification} for ${emp.name}`);
     this.saveData();
-    this.syncDocToFirebase('employees', emp.id, emp);
+    this.syncEmployeeToFirebase(emp);
     return newRecord;
   }
 
@@ -3089,7 +3089,7 @@ export class HrmDataEngine {
     emp.experience.push(newRecord);
     this.logAudit('EXPERIENCE_ADDED', '360 Profile', hrUserName, hrUserId, `Added past employment at ${newRecord.companyName} for ${emp.name}`);
     this.saveData();
-    this.syncDocToFirebase('employees', emp.id, emp);
+    this.syncEmployeeToFirebase(emp);
     return newRecord;
   }
 
@@ -3108,7 +3108,7 @@ export class HrmDataEngine {
     emp.documents.push(newDoc);
     this.logAudit('DOCUMENT_UPLOADED', '360 Profile', hrUserName, hrUserId, `Uploaded ${newDoc.category} (${newDoc.documentName}) for ${emp.name}`);
     this.saveData();
-    this.syncDocToFirebase('employees', emp.id, emp);
+    this.syncEmployeeToFirebase(emp);
     return newDoc;
   }
 
@@ -3124,7 +3124,7 @@ export class HrmDataEngine {
     doc.rejectionReason = null;
     this.logAudit('DOCUMENT_VERIFIED', '360 Profile', hrUserName, hrUserId, `Verified document ${doc.documentName} for ${emp.name}`);
     this.saveData();
-    this.syncDocToFirebase('employees', emp.id, emp);
+    this.syncEmployeeToFirebase(emp);
     return doc;
   }
 
@@ -3143,7 +3143,7 @@ export class HrmDataEngine {
     doc.rejectionReason = trimmedReason;
     this.logAudit('DOCUMENT_REJECTED', '360 Profile', hrUserName, hrUserId, `Rejected document ${doc.documentName} for ${emp.name}: ${trimmedReason}`);
     this.saveData();
-    this.syncDocToFirebase('employees', emp.id, emp);
+    this.syncEmployeeToFirebase(emp);
     return doc;
   }
 
@@ -3160,7 +3160,7 @@ export class HrmDataEngine {
 
     this.logAudit('DOCUMENTS_DELETED', '360 Profile', hrUserName, hrUserId, `Removed ${removedCount} document(s) from ${emp.name} (${emp.employeeId})`);
     this.saveData();
-    this.syncDocToFirebase('employees', emp.id, emp);
+    this.syncEmployeeToFirebase(emp);
     return removedCount;
   }
 
@@ -3487,7 +3487,7 @@ export class HrmDataEngine {
     );
 
     this.saveData();
-    this.syncDocToFirebase('employees', emp.id, emp);
+    this.syncEmployeeToFirebase(emp);
     this.syncDocToFirebase('users', emp.id, {
       id: emp.id,
       name: emp.name,
@@ -3523,7 +3523,7 @@ export class HrmDataEngine {
     );
 
     this.saveData();
-    this.syncDocToFirebase('employees', emp.id, emp);
+    this.syncEmployeeToFirebase(emp);
     this.syncDocToFirebase('users', emp.id, {
       id: emp.id,
       systemRole: 'Employee',
@@ -5489,7 +5489,7 @@ export class HrmDataEngine {
 
       this.logAudit('TRANSFER_EXECUTED', 'Employee Transfers', actor.name || 'Scheduler', actor.id || 'SCHEDULER', `Executed transfer ${trf.id} for ${emp.name} (${emp.employeeId || emp.id}).`);
       this.saveData();
-      this.syncDocToFirebase('employees', emp.id, emp);
+      this.syncEmployeeToFirebase(emp);
       this.syncDocToFirebase('employee_transfers', trf.id, trf);
       return trf;
     } catch (err) {
@@ -5563,7 +5563,7 @@ export class HrmDataEngine {
       emp.workLocation = homeMeta.defaultLocation;
       emp.costCentre = homeMeta.costCentre;
       emp.biometricDevice = homeMeta.biometricDevice;
-      this.syncDocToFirebase('employees', emp.id, emp);
+      this.syncEmployeeToFirebase(emp);
     }
     trf.status = 'Returned to Home Branch';
     if (trf.temporaryState) {
