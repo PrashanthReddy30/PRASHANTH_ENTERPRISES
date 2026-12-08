@@ -1,10 +1,10 @@
 // Enterprise Employee Global Search Service
 // Secure indexed Firebase / Firestore Search Engine with Branch Data Isolation
-// Supports: Name (partial), Employee ID, Mobile Number, Official Email & Gmail
+// Supports: Name (partial/full), Employee ID, Mobile Number, Official Email & Gmail
 
 import { db, isFirebaseConfigured } from './firebaseConfig.js';
 import { hrmStore } from './hrmDataStore.js';
-import { collection, query, where, getDocs, limit } from 'firebase/firestore';
+import { collection, query, getDocs, limit } from 'firebase/firestore';
 
 /**
  * Normalizes phone numbers by stripping all non-digit characters.
@@ -24,10 +24,34 @@ export const normalizeEmail = (email) => {
 };
 
 /**
+ * Normalizes search query: trims leading/trailing spaces, collapses repeated spaces, lowercases.
+ */
+export const normalizeSearchQuery = (rawQuery) => {
+  return String(rawQuery || '').trim().replace(/\s+/g, ' ').toLowerCase();
+};
+
+/**
+ * Normalizes branch/hub names so "Hyderabad", "Hyderabad Hub", "PE-HYD" match consistently.
+ */
+export const normalizeBranch = (val) => {
+  const s = String(val || '').trim().toLowerCase();
+  if (!s) return '';
+  if (s.includes('hyd') || s.includes('pe-hyd')) return 'hyderabad';
+  if (s.includes('che') || s.includes('maa') || s.includes('pe-che')) return 'chennai';
+  if (s.includes('mum') || s.includes('bom') || s.includes('pe-mum')) return 'mumbai';
+  return s.replace(/\s+hub$/i, '').trim();
+};
+
+const INACTIVE_STATUSES = new Set(['inactive', 'exited', 'terminated', 'resigned']);
+
+const isEmployeeActive = (emp) => {
+  const status = String(emp?.status || 'Active').trim().toLowerCase();
+  return !INACTIVE_STATUSES.has(status);
+};
+
+/**
  * Evaluates whether current user has authorization to access an employee's record
  * Enforces companyId and branchId isolation.
- * - Central HR & Global Admin: Can search all explicitly authorized branches for companyId.
- * - Branch HR: Can ONLY search employees within their authorized branch (branchId).
  */
 const getLiveEmployeePerm = (currentUser) => {
   if (!currentUser) return { ve: 'None', searchAccess: 'None', scope: 'Self' };
@@ -47,16 +71,23 @@ const getLiveEmployeePerm = (currentUser) => {
   };
 };
 
+const matchesUserBranch = (currentUser, employee) => {
+  if (!currentUser || !employee) return false;
+  const userBranchId = String(currentUser.branchId || '').trim().toLowerCase();
+  const empBranchId = String(employee.branchId || '').trim().toLowerCase();
+  if (userBranchId && empBranchId && userBranchId === empBranchId) return true;
+
+  const userBranchNorm = normalizeBranch(currentUser.branch || currentUser.workLocation);
+  const empBranchNorm = normalizeBranch(employee.branch) || normalizeBranch(employee.workLocation);
+  return Boolean(userBranchNorm && empBranchNorm && userBranchNorm === empBranchNorm);
+};
+
 export const canOpenFullProfileFromSearch = (currentUser, employee) => {
   if (!currentUser || !employee) return false;
   const { searchAccess } = getLiveEmployeePerm(currentUser);
   if (searchAccess === 'Full') return true;
   if (searchAccess === 'Branch') {
-    const userBranchId = (currentUser.branchId || '').toLowerCase();
-    const userBranch = (currentUser.branch || '').toLowerCase();
-    const empBranchId = (employee.branchId || '').toLowerCase();
-    const empBranch = (employee.branch || '').toLowerCase();
-    return (userBranchId && empBranchId === userBranchId) || (userBranch && empBranch === userBranch);
+    return matchesUserBranch(currentUser, employee);
   }
   return false;
 };
@@ -64,130 +95,225 @@ export const canOpenFullProfileFromSearch = (currentUser, employee) => {
 export const isAuthorizedForEmployee = (currentUser, employee) => {
   if (!currentUser || !employee) return false;
   const { searchAccess } = getLiveEmployeePerm(currentUser);
-  return searchAccess !== 'None';
+  if (searchAccess === 'None') return false;
+  if (searchAccess === 'Branch') {
+    return matchesUserBranch(currentUser, employee);
+  }
+  return true;
 };
 
 /**
- * Performs indexed secure search across Firebase records / local replica.
- * Does not load entire database; matches against indexed search vectors.
- *
- * @param {string} rawQuery - The search term
- * @param {object} currentUser - The active user requesting the search (for RBAC)
- * @param {object} options - Search options { maxResults, branchFilter }
- * @returns {Promise<Array>} List of matching employee suggestions
+ * 8-Tier Relevance Scoring Engine:
+ * Priority 1 — Exact full-name match
+ * Priority 2 — First name starts with query (or full name starts with multi-word query)
+ * Priority 3 — Last name starts with query
+ * Priority 4 — Any individual name token starts with query
+ * Priority 5 — Employee ID exact or prefix match
+ * Priority 6 — Email exact or prefix match
+ * Priority 7 — Mobile number exact or prefix match
+ * Priority 8 — Substring match anywhere inside employee name or other searchable fields
  */
-export async function searchEmployees(rawQuery, currentUser, options = {}) {
-  const maxResults = options.maxResults || 8;
-  const q = (rawQuery || '').trim();
+export function scoreEmployeeMatch(emp, queryNorm, queryDigits) {
+  if (!emp || !queryNorm) return null;
 
-  if (!q || q.length < 1) {
-    return [];
+  const rawName = String(emp.name || emp.personal?.fullName || '').trim().replace(/\s+/g, ' ');
+  const fullName = rawName.toLowerCase();
+  const personalFullName = String(emp.personal?.fullName || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const tokens = fullName.split(' ').filter(Boolean);
+  const firstName = tokens[0] || '';
+  const lastName = tokens.length > 1 ? tokens[tokens.length - 1] : '';
+
+  const idLower = String(emp.id || '').trim().toLowerCase();
+  const empIdLower = String(emp.employeeId || '').trim().toLowerCase();
+
+  const officialEmail = normalizeEmail(emp.email || emp.personal?.officialEmail);
+  const personalEmail = normalizeEmail(emp.personal?.personalEmail);
+
+  const empPhoneRaw = String(emp.phone || '').toLowerCase();
+  const empMobileRaw = String(emp.personal?.mobile || '').toLowerCase();
+  const empPhoneDigits = normalizePhoneNumber(emp.phone);
+  const empMobileDigits = normalizePhoneNumber(emp.personal?.mobile);
+  const empPhoneLocalDigits = empPhoneDigits.length > 10 ? empPhoneDigits.slice(-10) : empPhoneDigits;
+  const empMobileLocalDigits = empMobileDigits.length > 10 ? empMobileDigits.slice(-10) : empMobileDigits;
+
+  // Priority 1: Exact full-name match
+  if (fullName === queryNorm || (personalFullName && personalFullName === queryNorm)) {
+    return { priority: 1, subScore: 0, name: fullName };
   }
 
-  const queryLower = q.toLowerCase();
-  const queryDigits = normalizePhoneNumber(q);
-
-  // If real Firebase Firestore is configured and online, attempt indexed query
-  if (isFirebaseConfigured() && db && navigator.onLine) {
-    try {
-      const employeesRef = collection(db, 'employees');
-      let firestoreQuery;
-
-      // Query workforce records when searchAccess !== 'None'
-      const { searchAccess } = getLiveEmployeePerm(currentUser);
-      if (searchAccess === 'None') {
-        return [];
-      }
-      firestoreQuery = query(
-        employeesRef,
-        limit(maxResults)
-      );
-
-      const snapshot = await getDocs(firestoreQuery);
-      if (!snapshot.empty) {
-        const firestoreResults = [];
-        snapshot.forEach((doc) => {
-          const emp = { id: doc.id, ...doc.data() };
-          if (matchesEmployeeCriteria(emp, queryLower, queryDigits)) {
-            if (isAuthorizedForEmployee(currentUser, emp)) {
-              firestoreResults.push(formatEmployeeSuggestion(emp, currentUser));
-            }
-          }
-        });
-
-        if (firestoreResults.length > 0) {
-          return firestoreResults.slice(0, maxResults);
-        }
-      }
-    } catch (firestoreErr) {
-      console.warn('Real Firestore search query encountered network/offline state, falling back to secure store replica:', firestoreErr.message);
-    }
+  // Priority 2: First name starts with the search query (or fullName starts with multi-word query)
+  if (
+    firstName.startsWith(queryNorm) ||
+    (queryNorm.includes(' ') && (fullName.startsWith(queryNorm) || personalFullName.startsWith(queryNorm)))
+  ) {
+    return { priority: 2, subScore: 0, name: fullName };
   }
 
-  // Local / Synchronized Intranet Replica Engine
-  // Filters securely with indexed fields without leaking unauthorized records
-  const allEmployees = hrmStore.data.employees || [];
-  const matched = [];
-
-  for (const emp of allEmployees) {
-    // 1. Enforce RBAC branch data isolation FIRST: unauthorized records are never evaluated or exposed
-    if (!isAuthorizedForEmployee(currentUser, emp)) {
-      continue;
-    }
-
-    // 2. Multi-field match
-    if (matchesEmployeeCriteria(emp, queryLower, queryDigits)) {
-      matched.push(formatEmployeeSuggestion(emp, currentUser));
-      if (matched.length >= maxResults) {
-        break;
-      }
-    }
+  // Priority 3: Last name starts with the search query
+  if (lastName && lastName.startsWith(queryNorm)) {
+    return { priority: 3, subScore: 0, name: fullName };
   }
 
-  return matched;
+  // Priority 4: Any individual name token starts with the search query
+  if (tokens.some((t) => t.startsWith(queryNorm))) {
+    return { priority: 4, subScore: 0, name: fullName };
+  }
+
+  // Priority 5: Employee ID exact or prefix match
+  if (idLower === queryNorm || empIdLower === queryNorm) {
+    return { priority: 5, subScore: 0, name: fullName };
+  }
+  if ((idLower && idLower.startsWith(queryNorm)) || (empIdLower && empIdLower.startsWith(queryNorm))) {
+    return { priority: 5, subScore: 1, name: fullName };
+  }
+
+  // Priority 6: Email exact or prefix match
+  if ((officialEmail && officialEmail === queryNorm) || (personalEmail && personalEmail === queryNorm)) {
+    return { priority: 6, subScore: 0, name: fullName };
+  }
+  if ((officialEmail && officialEmail.startsWith(queryNorm)) || (personalEmail && personalEmail.startsWith(queryNorm))) {
+    return { priority: 6, subScore: 1, name: fullName };
+  }
+
+  // Priority 7: Mobile number exact or prefix match
+  if (queryDigits.length >= 3) {
+    if (
+      empPhoneDigits === queryDigits ||
+      empMobileDigits === queryDigits ||
+      empPhoneLocalDigits === queryDigits ||
+      empMobileLocalDigits === queryDigits
+    ) {
+      return { priority: 7, subScore: 0, name: fullName };
+    }
+    if (
+      empPhoneDigits.startsWith(queryDigits) ||
+      empMobileDigits.startsWith(queryDigits) ||
+      empPhoneLocalDigits.startsWith(queryDigits) ||
+      empMobileLocalDigits.startsWith(queryDigits)
+    ) {
+      return { priority: 7, subScore: 1, name: fullName };
+    }
+  }
+  if ((empPhoneRaw && empPhoneRaw.startsWith(queryNorm)) || (empMobileRaw && empMobileRaw.startsWith(queryNorm))) {
+    return { priority: 7, subScore: 2, name: fullName };
+  }
+
+  // Priority 8: Substring matches anywhere inside employee name or other searchable fields
+  const nameIdx = fullName.indexOf(queryNorm);
+  if (nameIdx >= 0 || (personalFullName && personalFullName.includes(queryNorm))) {
+    return { priority: 8, subScore: nameIdx >= 0 ? nameIdx : 100, name: fullName };
+  }
+  if ((idLower && idLower.includes(queryNorm)) || (empIdLower && empIdLower.includes(queryNorm))) {
+    return { priority: 8, subScore: 200, name: fullName };
+  }
+  if ((officialEmail && officialEmail.includes(queryNorm)) || (personalEmail && personalEmail.includes(queryNorm))) {
+    return { priority: 8, subScore: 300, name: fullName };
+  }
+  if (
+    (queryDigits.length >= 3 && (empPhoneDigits.includes(queryDigits) || empMobileDigits.includes(queryDigits))) ||
+    empPhoneRaw.includes(queryNorm) ||
+    empMobileRaw.includes(queryNorm)
+  ) {
+    return { priority: 8, subScore: 400, name: fullName };
+  }
+
+  return null;
 }
 
 /**
- * Checks if an employee record matches the search criteria
+ * Ranks and deduplicates a candidate employee list using the 8-tier relevance algorithm.
  */
-function matchesEmployeeCriteria(emp, queryLower, queryDigits) {
-  // 1. Employee Full Name (supports partial name searches, e.g. "Ravi", "Kumar", "Ravi Kumar")
-  const fullName = (emp.name || '').toLowerCase();
-  const personalFullName = (emp.personal?.fullName || '').toLowerCase();
-  if (fullName.includes(queryLower) || personalFullName.includes(queryLower)) {
-    return true;
+export function rankEmployeeMatches(employees, rawQuery, currentUser, options = {}) {
+  const maxResults = options.maxResults || 8;
+  const includeInactive = Boolean(options.includeInactive);
+  const queryNorm = normalizeSearchQuery(rawQuery);
+  if (!queryNorm) {
+    const empty = [];
+    empty.totalMatched = 0;
+    return empty;
   }
 
-  // 2. Employee ID (e.g. "PE001", "EMP-2024-001")
-  const id = (emp.id || '').toLowerCase();
-  const employeeId = (emp.employeeId || '').toLowerCase();
-  if (id.includes(queryLower) || employeeId.includes(queryLower)) {
-    return true;
+  const queryDigits = normalizePhoneNumber(queryNorm);
+  const seenKeys = new Set();
+  const scored = [];
+
+  for (const emp of employees || []) {
+    if (!emp) continue;
+    if (!includeInactive && !isEmployeeActive(emp)) continue;
+    if (currentUser && !isAuthorizedForEmployee(currentUser, emp)) continue;
+
+    const dedupeKey = String(emp.id || emp.employeeId || '').trim().toLowerCase();
+    if (dedupeKey && seenKeys.has(dedupeKey)) continue;
+
+    const score = scoreEmployeeMatch(emp, queryNorm, queryDigits);
+    if (!score) continue;
+
+    if (dedupeKey) seenKeys.add(dedupeKey);
+    scored.push({ emp, score });
   }
 
-  // 3. Mobile Number (supports raw digits, formatted phone, e.g. "98480", "11221", "+91 98480 11221")
-  const empPhoneRaw = emp.phone || '';
-  const empMobileRaw = emp.personal?.mobile || '';
-  const empPhoneDigits = normalizePhoneNumber(empPhoneRaw);
-  const empMobileDigits = normalizePhoneNumber(empMobileRaw);
+  scored.sort((a, b) => {
+    if (a.score.priority !== b.score.priority) {
+      return a.score.priority - b.score.priority;
+    }
+    if (a.score.subScore !== b.score.subScore) {
+      return a.score.subScore - b.score.subScore;
+    }
+    return a.score.name.localeCompare(b.score.name);
+  });
 
-  if (queryDigits.length >= 3) {
-    if (empPhoneDigits.includes(queryDigits) || empMobileDigits.includes(queryDigits)) {
-      return true;
+  const formatted = scored
+    .slice(0, maxResults)
+    .map(({ emp }) => formatEmployeeSuggestion(emp, currentUser));
+  formatted.totalMatched = scored.length;
+  return formatted;
+}
+
+/**
+ * Performs relevance-ranked search across live synchronized workforce records (and Firestore fallback).
+ *
+ * @param {string} rawQuery - The search term
+ * @param {object} currentUser - The active user requesting the search (for RBAC)
+ * @param {object} options - Search options { maxResults, includeInactive }
+ * @returns {Promise<Array>} Ranked list of matching employee suggestions (with .totalMatched)
+ */
+export async function searchEmployees(rawQuery, currentUser, options = {}) {
+  const maxResults = options.maxResults || 8;
+  const queryNorm = normalizeSearchQuery(rawQuery);
+
+  if (!queryNorm) {
+    const empty = [];
+    empty.totalMatched = 0;
+    return empty;
+  }
+
+  const { searchAccess } = getLiveEmployeePerm(currentUser);
+  if (searchAccess === 'None') {
+    const empty = [];
+    empty.totalMatched = 0;
+    return empty;
+  }
+
+  // Prefer live synchronized workforce store (already populated by Firestore onSnapshot without re-downloading DB)
+  let sourceEmployees = Array.isArray(hrmStore.data?.employees) ? hrmStore.data.employees : [];
+
+  // Fallback to bounded Firestore query only if local synchronized replica is empty
+  if (sourceEmployees.length === 0 && isFirebaseConfigured() && db && navigator.onLine) {
+    try {
+      const employeesRef = collection(db, 'employees');
+      const snapshot = await getDocs(query(employeesRef, limit(250)));
+      if (!snapshot.empty) {
+        sourceEmployees = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+      }
+    } catch (firestoreErr) {
+      console.warn('Firestore search fallback encountered an error:', firestoreErr.message);
     }
   }
-  if (empPhoneRaw.toLowerCase().includes(queryLower) || empMobileRaw.toLowerCase().includes(queryLower)) {
-    return true;
-  }
 
-  // 4. Official Email / Gmail (supports e.g. "ravi.kumar@prashanthenterprises.in", "ravi.kumar.dev@gmail.com", "gmail")
-  const officialEmail = normalizeEmail(emp.email || emp.personal?.officialEmail);
-  const personalEmail = normalizeEmail(emp.personal?.personalEmail);
-  if (officialEmail.includes(queryLower) || personalEmail.includes(queryLower)) {
-    return true;
-  }
-
-  return false;
+  return rankEmployeeMatches(sourceEmployees, queryNorm, currentUser, {
+    maxResults,
+    includeInactive: options.includeInactive,
+  });
 }
 
 /**
@@ -241,6 +367,10 @@ export function getEmployeeById(targetId, currentUser) {
 
 export default {
   searchEmployees,
+  rankEmployeeMatches,
+  scoreEmployeeMatch,
+  normalizeSearchQuery,
+  normalizeBranch,
   getEmployeeById,
   isAuthorizedForEmployee,
   normalizePhoneNumber,

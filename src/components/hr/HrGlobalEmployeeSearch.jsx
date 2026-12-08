@@ -13,8 +13,23 @@ import {
   Mail
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { searchEmployees, canOpenFullProfileFromSearch } from '../../services/employeeSearchService';
+import { searchEmployees, canOpenFullProfileFromSearch, normalizeSearchQuery } from '../../services/employeeSearchService';
 import { EmployeeBasicInfoCard } from './EmployeeBasicInfoCard';
+
+function renderHighlightedName(name, rawQuery) {
+  const text = String(name || '');
+  const q = normalizeSearchQuery(rawQuery);
+  if (!q || !text) return text;
+  const idx = text.toLowerCase().indexOf(q);
+  if (idx < 0) return text;
+  return (
+    <>
+      {text.slice(0, idx)}
+      <mark className="bg-brand-100 text-brand-900 rounded px-0.5">{text.slice(idx, idx + q.length)}</mark>
+      {text.slice(idx + q.length)}
+    </>
+  );
+}
 
 /**
  * HR Global Employee Search Bar Component
@@ -41,6 +56,7 @@ export function HrGlobalEmployeeSearch({ isMobile = false }) {
 
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState([]);
+  const [totalMatched, setTotalMatched] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
@@ -48,6 +64,7 @@ export function HrGlobalEmployeeSearch({ isMobile = false }) {
 
   const containerRef = useRef(null);
   const inputRef = useRef(null);
+  const requestIdRef = useRef(0);
   const viewportRestoreTimerRef = useRef(null);
 
   const lockViewportZoomTemporarily = () => {
@@ -88,33 +105,47 @@ export function HrGlobalEmployeeSearch({ isMobile = false }) {
     };
   }, []);
 
-  // Debounced search query
+  // Debounced search query with stale-response cancellation
   useEffect(() => {
-    const trimmed = query.trim();
+    const trimmed = normalizeSearchQuery(query);
     if (!trimmed) {
+      requestIdRef.current += 1;
       setSuggestions([]);
+      setTotalMatched(0);
       setIsLoading(false);
       setIsOpen(false);
       setSelectedIndex(-1);
       return;
     }
 
+    let cancelled = false;
+    const reqId = ++requestIdRef.current;
     setIsLoading(true);
+
     const handler = setTimeout(async () => {
       try {
         const results = await searchEmployees(trimmed, currentUser, { maxResults: 8 });
+        if (cancelled || reqId !== requestIdRef.current) return;
         setSuggestions(results);
+        setTotalMatched(typeof results.totalMatched === 'number' ? results.totalMatched : results.length);
         setIsOpen(true);
         setSelectedIndex(-1);
       } catch (err) {
+        if (cancelled || reqId !== requestIdRef.current) return;
         console.error('Error during global employee search:', err);
         setSuggestions([]);
+        setTotalMatched(0);
       } finally {
-        setIsLoading(false);
+        if (!cancelled && reqId === requestIdRef.current) {
+          setIsLoading(false);
+        }
       }
     }, 250); // 250ms debounce
 
-    return () => clearTimeout(handler);
+    return () => {
+      cancelled = true;
+      clearTimeout(handler);
+    };
   }, [query, currentUser]);
 
   // Click outside listener to dismiss dropdown
@@ -237,7 +268,7 @@ export function HrGlobalEmployeeSearch({ isMobile = false }) {
           {/* Header Bar */}
           <div className="flex items-center justify-between border-b border-slate-100 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
             <span>
-              {isLoading ? 'Searching...' : `Matched Employees (${suggestions.length})`}
+              {isLoading ? 'Searching...' : `Matched Employees (${totalMatched})`}
             </span>
             {branchRestrictionNotice ? (
               <span className="text-amber-600 font-semibold lowercase">
@@ -297,7 +328,7 @@ export function HrGlobalEmployeeSearch({ isMobile = false }) {
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <p className="text-xs font-bold text-slate-900 group-hover:text-brand-700 break-words">
-                            {suggestion.name}
+                            {renderHighlightedName(suggestion.name, query)}
                           </p>
                           <span className="font-mono text-[10px] font-bold text-brand-700 bg-brand-50 border border-brand-200 px-1.5 py-0.2 rounded shrink-0">
                             {suggestion.employeeId || suggestion.id}

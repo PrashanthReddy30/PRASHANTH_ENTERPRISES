@@ -168,21 +168,33 @@ export function AuthProvider({ children }) {
   const [selectedBranchFilter, setSelectedBranchFilter] = useState('ALL');
 
   // Resolve active employee record WITHOUT RBAC circular sanitization trap:
-  // 1. Check activePersona in state/localStorage
-  // 2. Check unfiltered master employees in raw storeData or hrmStore.data
-  // 3. Check static TEST_PERSONAS
-  // 4. Fallback to Global Admin / storeData.employees[0]
+  // Always prioritize live Firestore employee record over cached activePersona / TEST_PERSONAS
   const rawCurrentUser = useMemo(() => {
+    const rawStoreEmployees = hrmStore?.data?.employees || storeData?.employees || [];
+    const foundInStore = rawStoreEmployees.find(
+      e => e.id === activeUserId || e.employeeId === activeUserId
+    );
+    const personaMatch = Object.values(TEST_PERSONAS).find(p => p.id === activeUserId);
+    const basePersona =
+      activePersona && activePersona.id === activeUserId
+        ? activePersona
+        : personaMatch || {};
+
+    if (foundInStore) {
+      return {
+        ...basePersona,
+        ...foundInStore,
+        personal: { ...(basePersona.personal || {}), ...(foundInStore.personal || {}) },
+        employment: { ...(basePersona.employment || {}), ...(foundInStore.employment || {}) },
+        bank: { ...(basePersona.bank || {}), ...(foundInStore.bank || {}) },
+        emergencyContact: { ...(basePersona.emergencyContact || {}), ...(foundInStore.emergencyContact || {}) },
+      };
+    }
+
     if (activePersona && (activePersona.id === activeUserId || !activeUserId)) {
       return activePersona;
     }
-    // Search in raw unfiltered hrmStore.data.employees
-    const rawStoreEmployees = hrmStore?.data?.employees || storeData?.employees || [];
-    const foundInStore = rawStoreEmployees.find(e => e.id === activeUserId);
-    if (foundInStore) return foundInStore;
 
-    // Search in TEST_PERSONAS
-    const personaMatch = Object.values(TEST_PERSONAS).find(p => p.id === activeUserId);
     if (personaMatch) return personaMatch;
 
     return rawStoreEmployees[0] || TEST_PERSONAS['Global Admin'];
