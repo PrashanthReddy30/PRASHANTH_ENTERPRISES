@@ -1785,18 +1785,46 @@ export class HrmDataEngine {
     this.notifySubscribers();
   }
 
-  async syncDocToFirebase(collectionName, docId, data) {
-    if (!isFirebaseConfigured() || !db) return;
-    try {
-      const cleanData = JSON.parse(JSON.stringify(data));
-      await setDoc(doc(db, collectionName, String(docId)), cleanData, { merge: true });
-      this.firebaseSyncStatus.connected = true;
-      this.firebaseSyncStatus.lastSync = new Date().toISOString();
-      this.firebaseSyncStatus.error = null;
-    } catch (err) {
-      console.warn(`[Firebase Live Sync] Failed to sync ${collectionName}/${docId}:`, err);
-      this.firebaseSyncStatus.error = err.message;
+  syncDocToFirebase(collectionName, docId, data, options = {}) {
+    if (!isFirebaseConfigured() || !db) {
+      const localRes = Promise.resolve({ ok: true, id: String(docId), localOnly: true });
+      this._lastFirebaseWrite = localRes;
+      return localRes;
     }
+
+    const writePromise = (async () => {
+      try {
+        const cleanData = JSON.parse(JSON.stringify(data));
+        await setDoc(doc(db, collectionName, String(docId)), cleanData, { merge: true });
+        this.firebaseSyncStatus.connected = true;
+        this.firebaseSyncStatus.lastSync = new Date().toISOString();
+        this.firebaseSyncStatus.error = null;
+        return { ok: true, id: String(docId) };
+      } catch (err) {
+        console.error(`[Firebase Live Sync] Failed to sync ${collectionName}/${docId}:`, err);
+        this.firebaseSyncStatus.error = err.message;
+        if (options.strict) throw err;
+        return { ok: false, error: err.message || 'Firestore write failed' };
+      }
+    })();
+
+    this._lastFirebaseWrite = writePromise;
+    return writePromise;
+  }
+
+  syncEmployeeToFirebase(emp, options = {}) {
+    if (!emp) return Promise.resolve({ ok: false, error: 'Missing employee record' });
+    const targetDocId = emp._firestoreDocId || emp.id || emp.employeeId;
+    return this.syncDocToFirebase('employees', targetDocId, emp, options);
+  }
+
+  async awaitLastWrite() {
+    if (!this._lastFirebaseWrite) return { ok: true };
+    const res = await this._lastFirebaseWrite;
+    if (res && res.ok === false) {
+      throw new Error(res.error || 'Failed to persist changes to Firestore.');
+    }
+    return res || { ok: true };
   }
 
   initRealtimeFirebaseSync() {
@@ -1816,8 +1844,12 @@ export class HrmDataEngine {
           const remoteEmployees = [];
           snapshot.forEach((d) => {
             const empData = d.data();
-            if (empData && (empData.id || empData.employeeId)) {
-              remoteEmployees.push(this.normalizeEmployee360(empData));
+            if (empData && (empData.id || empData.employeeId || d.id)) {
+              remoteEmployees.push(this.normalizeEmployee360({
+                ...empData,
+                id: empData.id || d.id,
+                _firestoreDocId: d.id,
+              }));
             }
           });
 
@@ -2055,6 +2087,26 @@ export class HrmDataEngine {
         console.warn('[Firebase Live Sync] Candidates listener error:', err);
       });
       this.syncListeners.push(unsubCandidates);
+
+      // 10d. Real-time Payroll Runs Listener
+      const unsubPayrollRuns = onSnapshot(collection(db, 'payrollRuns'), (snapshot) => {
+        try {
+          const remoteRuns = [];
+          snapshot.forEach(d => remoteRuns.push({ id: d.id, ...d.data() }));
+          if (remoteRuns.length > 0) {
+            const runMap = new Map((this.data.payrollRuns || []).map(r => [r.id, r]));
+            remoteRuns.forEach(r => runMap.set(r.id, r));
+            this.data.payrollRuns = Array.from(runMap.values()).sort((a, b) => (b.year - a.year) || (b.month - a.month));
+            this.saveDataLocallyOnly();
+            this.notifySubscribers();
+          }
+        } catch (err) {
+          console.warn('[Firebase Live Sync] Error processing payrollRuns:', err);
+        }
+      }, (err) => {
+        console.warn('[Firebase Live Sync] PayrollRuns listener error:', err);
+      });
+      this.syncListeners.push(unsubPayrollRuns);
 
       // 11. Real-time Role Permissions Matrix Listeners (system_config/role_permissions & settings/roleMatrix)
       const applyRemoteMatrix = (snapshot) => {
@@ -2812,7 +2864,7 @@ export class HrmDataEngine {
     this.normalizeEmployee360(emp);
     this.logAudit('EMPLOYEE_UPDATED', 'Employee Master', hrUserName, hrUserId, `Updated profile and assignments for ${emp.name} (${emp.id})`);
     this.saveData();
-    this.syncDocToFirebase('employees', emp.id, emp);
+    this.syncEmployeeToFirebase(emp);
     return emp;
   }
 
@@ -2828,9 +2880,13 @@ export class HrmDataEngine {
     if (personalData.mobile) emp.phone = personalData.mobile;
     if (personalData.officialEmail) emp.email = personalData.officialEmail;
     if (personalData.profilePhoto) emp.avatar = personalData.profilePhoto;
+    if (personalData.bio !== undefined) emp.bio = personalData.bio;
+    if (personalData.currentAddress !== undefined) emp.currentAddress = personalData.currentAddress;
+    if (personalData.permanentAddress !== undefined) emp.permanentAddress = personalData.permanentAddress;
+    if (personalData.emergencyContact !== undefined) emp.emergencyContact = personalData.emergencyContact;
     this.logAudit('EMPLOYEE_PERSONAL_UPDATED', '360 Profile', hrUserName, hrUserId, `Updated personal details for ${emp.name} (${emp.employeeId})`);
     this.saveData();
-    this.syncDocToFirebase('employees', emp.id, emp);
+    this.syncEmployeeToFirebase(emp);
     return emp;
   }
 
