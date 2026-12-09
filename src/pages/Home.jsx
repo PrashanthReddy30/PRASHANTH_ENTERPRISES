@@ -148,9 +148,11 @@ export function Home() {
     ? storePosts.map(p => ({
         id: p.id,
         type: p.type === 'welcome' ? 'new_joinee' : p.type,
+        employeeId: p.employeeId,
         employeeName: p.employeeName,
         role: p.employeeRole,
         department: p.department || 'Prashanth Enterprises',
+        branch: p.branch || p.workLocation || '',
         avatar: p.employeeAvatar,
         date: p.eventDate,
         badge: p.badgeText || (p.type === 'welcome' ? 'New Joiner' : p.type === 'birthday' ? 'Birthday' : 'Anniversary'),
