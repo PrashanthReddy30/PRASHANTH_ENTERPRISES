@@ -58,6 +58,9 @@ import { currentUser } from '../data/mockData';
 import { useAuth } from '../context/AuthContext';
 import { getVerifiedEmployeeLedger } from '../services/leaveCalculationService.js';
 import { RequestLeaveDrawer } from '../components/leave/RequestLeaveDrawer';
+import { AttendanceRegularizationDrawer } from '../components/attendance/AttendanceRegularizationDrawer';
+import { db, isFirebaseConfigured } from '../services/firebaseConfig';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 
 export const MONTH_NAMES = [
   { short: 'JAN', full: 'January' },
@@ -346,11 +349,35 @@ export function Me() {
   const monthFullName = MONTH_NAMES[selectedMonth]?.full || 'September';
   const formattedDate = `${selectedDay < 10 ? '0' + selectedDay : selectedDay} ${monthShortName} ${selectedYear}`;
 
-  const handleApplyRegularize = (e) => {
-    e.preventDefault();
-    alert(`Regularization request submitted for ${formattedDate} (${regPunchType} at ${regTime}). Sent to reporting manager for approval.`);
+  const handleApplyRegularize = async ({ formattedDate: dateStr, regPunchType: typeStr, regTime: timeStr, regReason: reasonStr }) => {
+    const reqId = `REG-${Date.now()}`;
+    const payload = {
+      id: reqId,
+      employeeId: employee.id || activeUser.id,
+      employeeName: employee.name || activeUser.name,
+      department: employee.department || activeUser.department || 'General',
+      branch: employee.branch || activeUser.branch || 'Hyderabad',
+      date: dateStr,
+      regularizationType: typeStr,
+      correctTime: timeStr,
+      terminal: `${employee?.branch || 'Hyderabad'} maindoor`,
+      reason: reasonStr,
+      status: 'Pending',
+      approverName: employee?.managerName || 'Reporting Manager',
+      createdAt: new Date().toISOString(),
+    };
+
+    if (isFirebaseConfigured() && db) {
+      await setDoc(doc(db, 'attendanceRegularizations', reqId), {
+        ...payload,
+        serverCreatedAt: serverTimestamp(),
+      }, { merge: true });
+    }
+
     setShowRegularizeModal(false);
     setRegReason('');
+    setLeaveToast(`Regularization request submitted for ${dateStr} (${typeStr} at ${timeStr}) and saved to Firestore.`);
+    setTimeout(() => setLeaveToast(null), 4000);
   };
 
   const attendanceLog = [
