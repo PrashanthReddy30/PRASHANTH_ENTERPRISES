@@ -67,7 +67,7 @@ function calculateTenure(joiningDateStr) {
 }
 
 export function MyProfile() {
-  const { currentUser, storeData, hrmStore } = useAuth();
+  const { currentUser, storeData, rawStoreData, hrmStore } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
   const [toast, setToast] = useState(null);
   const avatarInputRef = useRef(null);
@@ -75,13 +75,19 @@ export function MyProfile() {
 
   // Live Firestore-synced employee record for the active logged-in user
   const liveEmployee = useMemo(() => {
-    const employees = storeData?.employees || [];
-    return (
-      employees.find(
-        (e) => e.id === currentUser?.id || (currentUser?.employeeId && e.employeeId === currentUser.employeeId)
-      ) || currentUser || {}
+    const employees = rawStoreData?.employees || storeData?.employees || [];
+    const found = employees.find(
+      (e) => e.id === currentUser?.id || (currentUser?.employeeId && e.employeeId === currentUser.employeeId)
     );
-  }, [storeData?.employees, currentUser]);
+    if (!found) return currentUser || {};
+    return {
+      ...(currentUser || {}),
+      ...found,
+      personal: { ...(currentUser?.personal || {}), ...(found.personal || {}) },
+      employment: { ...(currentUser?.employment || {}), ...(found.employment || {}) },
+      emergencyContact: { ...(currentUser?.emergencyContact || {}), ...(found.emergencyContact || {}) },
+    };
+  }, [rawStoreData?.employees, storeData?.employees, currentUser]);
 
   const reportingManager = useMemo(() => {
     const employees = storeData?.employees || [];
@@ -127,39 +133,47 @@ export function MyProfile() {
   const [docCategory, setDocCategory] = useState('Offer Letter');
   const [previewDoc, setPreviewDoc] = useState(null);
 
-  // Sync local form state whenever active persona / liveEmployee changes
+  // Reset edit modes when switching active persona
   useEffect(() => {
     setEditingBio(false);
     setEditingPersonal(false);
     setShowAddEdu(false);
     setPreviewDoc(null);
+  }, [liveEmployee?.id]);
 
+  // Keep form fields synced with live Firestore updates when not actively editing
+  useEffect(() => {
     const p = liveEmployee?.personal || {};
     const ec = liveEmployee?.emergencyContact || p.emergencyContact || {};
-    setBioText(
-      liveEmployee?.bio ||
-        liveEmployee?.overview?.bio ||
-        `${liveEmployee?.role || 'Team Member'} in ${liveEmployee?.department || 'Prashanth Enterprises'} (${liveEmployee?.branch || 'Hyderabad'} Hub).`
-    );
-    setPersonalForm({
-      mobile: p.mobile || liveEmployee?.phone || '',
-      personalEmail: p.personalEmail || liveEmployee?.personalEmail || '',
-      bloodGroup: p.bloodGroup || liveEmployee?.bloodGroup || 'O+ve',
-      maritalStatus: p.maritalStatus || liveEmployee?.maritalStatus || 'Single',
-      currentAddress: p.currentAddress || liveEmployee?.currentAddress || liveEmployee?.address || '',
-      permanentAddress: p.permanentAddress || liveEmployee?.permanentAddress || '',
-      emergencyName: ec.name || liveEmployee?.emergencyContactName || '',
-      emergencyRelation: ec.relationship || ec.relation || liveEmployee?.emergencyContactRelation || '',
-      emergencyPhone: ec.phone || liveEmployee?.emergencyContactPhone || ''
-    });
-  }, [liveEmployee?.id]);
+    if (!editingBio) {
+      setBioText(
+        liveEmployee?.bio ||
+          p.bio ||
+          liveEmployee?.overview?.bio ||
+          `${liveEmployee?.role || 'Team Member'} in ${liveEmployee?.department || 'Prashanth Enterprises'} (${liveEmployee?.branch || 'Hyderabad'} Hub).`
+      );
+    }
+    if (!editingPersonal) {
+      setPersonalForm({
+        mobile: p.mobile || liveEmployee?.phone || '',
+        personalEmail: p.personalEmail || liveEmployee?.personalEmail || '',
+        bloodGroup: p.bloodGroup || liveEmployee?.bloodGroup || 'O+ve',
+        maritalStatus: p.maritalStatus || liveEmployee?.maritalStatus || 'Single',
+        currentAddress: p.currentAddress || liveEmployee?.currentAddress || liveEmployee?.address || '',
+        permanentAddress: p.permanentAddress || liveEmployee?.permanentAddress || '',
+        emergencyName: ec.name || liveEmployee?.emergencyContactName || '',
+        emergencyRelation: ec.relationship || ec.relation || liveEmployee?.emergencyContactRelation || '',
+        emergencyPhone: ec.phone || liveEmployee?.emergencyContactPhone || ''
+      });
+    }
+  }, [liveEmployee, editingBio, editingPersonal]);
 
   // Avatar update handler
   const handleAvatarChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
         hrmStore.updateEmployeePersonal(
           liveEmployee.id,
@@ -168,16 +182,17 @@ export function MyProfile() {
           liveEmployee.name,
           { isSelfService: true }
         );
-        showToast('Profile photo updated and synced to Firestore.');
+        await hrmStore.awaitLastWrite();
+        showToast('Profile photo saved to Firestore.');
       } catch (err) {
-        showToast(err.message, 'error');
+        showToast(err.message || 'Failed to save profile photo to Firestore.', 'error');
       }
     };
     reader.readAsDataURL(file);
   };
 
   // Save Bio
-  const handleSaveBio = () => {
+  const handleSaveBio = async () => {
     try {
       hrmStore.updateEmployeePersonal(
         liveEmployee.id,
@@ -186,22 +201,16 @@ export function MyProfile() {
         liveEmployee.name,
         { isSelfService: true }
       );
-      if (typeof hrmStore.updateEmployeeOverview === 'function') {
-        try {
-          hrmStore.updateEmployeeOverview(liveEmployee.id, { bio: bioText }, liveEmployee.id, liveEmployee.name);
-        } catch (_) {
-          // Ignore if HR-only overview check triggers; personal bio is already persisted
-        }
-      }
+      await hrmStore.awaitLastWrite();
       setEditingBio(false);
       showToast('About Me saved to Firestore.');
     } catch (err) {
-      showToast(err.message, 'error');
+      showToast(err.message || 'Failed to save About Me to Firestore.', 'error');
     }
   };
 
   // Save Personal Info
-  const handleSavePersonal = () => {
+  const handleSavePersonal = async () => {
     try {
       hrmStore.updateEmployeePersonal(
         liveEmployee.id,
@@ -222,15 +231,16 @@ export function MyProfile() {
         liveEmployee.name,
         { isSelfService: true }
       );
+      await hrmStore.awaitLastWrite();
       setEditingPersonal(false);
       showToast('Personal information saved to Firestore.');
     } catch (err) {
-      showToast(err.message, 'error');
+      showToast(err.message || 'Failed to save personal information to Firestore.', 'error');
     }
   };
 
   // Add Education
-  const handleAddEducation = (e) => {
+  const handleAddEducation = async (e) => {
     e.preventDefault();
     if (!eduForm.qualification.trim() || !eduForm.institution.trim()) {
       showToast('Please enter Degree/Course and Institution.', 'error');
@@ -249,11 +259,12 @@ export function MyProfile() {
         liveEmployee.id,
         liveEmployee.name
       );
+      await hrmStore.awaitLastWrite();
       setEduForm({ qualification: '', institution: '', yearOfPassing: '', specialization: '', grade: '' });
       setShowAddEdu(false);
-      showToast('Education qualification added to Firestore.');
+      showToast('Education qualification saved to Firestore.');
     } catch (err) {
-      showToast(err.message, 'error');
+      showToast(err.message || 'Failed to save education to Firestore.', 'error');
     }
   };
 
@@ -262,7 +273,7 @@ export function MyProfile() {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
         hrmStore.uploadEmployeeDocument(
           liveEmployee.id,
@@ -279,9 +290,10 @@ export function MyProfile() {
           liveEmployee.id,
           liveEmployee.name
         );
-        showToast(`${file.name} uploaded under ${docCategory}.`);
+        await hrmStore.awaitLastWrite();
+        showToast(`${file.name} saved to Firestore under ${docCategory}.`);
       } catch (err) {
-        showToast(err.message, 'error');
+        showToast(err.message || 'Failed to upload document to Firestore.', 'error');
       }
     };
     reader.readAsDataURL(file);
