@@ -158,7 +158,7 @@ export function RequestLeaveDrawer({
 
         {/* Scrollable Drawer Body */}
         <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-hidden">
-          <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5 text-xs">
+          <div className="flex-1 overflow-y-auto px-6 py-5 pb-24 space-y-5 text-xs">
             {errorMsg && (
               <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
                 <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-600" />
@@ -332,25 +332,25 @@ export function RequestLeaveDrawer({
                 Your Reporting Manager ({employee?.managerName || 'Reporting Manager'}) &amp; HR are notified automatically.
               </p>
             </div>
-          </div>
 
-          {/* Sticky Bottom Footer */}
-          <div className="border-t border-slate-200 bg-slate-50 px-6 py-4 flex items-center justify-end gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSubmitting}
-              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="rounded-xl bg-brand-600 hover:bg-brand-700 px-5 py-2 text-xs font-bold text-white shadow-xs transition disabled:opacity-50"
-            >
-              {isSubmitting ? 'Submitting...' : 'Request'}
-            </button>
+            {/* Action Buttons placed cleanly below Notify so bottom-right badges never overlap */}
+            <div className="mt-6 pt-4 border-t border-slate-200 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={isSubmitting}
+                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="rounded-xl bg-brand-600 hover:bg-brand-700 px-5 py-2 text-xs font-bold text-white shadow-xs transition disabled:opacity-50"
+              >
+                {isSubmitting ? 'Submitting...' : 'Request'}
+              </button>
+            </div>
           </div>
         </form>
       </div>
