@@ -126,10 +126,14 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   // Store data listener
   const [storeData, setStoreData] = useState(() => hrmStore.data);
-  const [isInitializing, setIsInitializing] = useState(true);
+  const [authAndDataReady, setAuthAndDataReady] = useState(false);
+  const [minDurationComplete, setMinDurationComplete] = useState(false);
+  const [initProgress, setInitProgress] = useState(0);
   const [initStage, setInitStage] = useState('Initializing application...');
   const [initError, setInitError] = useState(null);
   const [initAttempt, setInitAttempt] = useState(0);
+
+  const isInitializing = !initError && !(authAndDataReady && minDurationComplete);
 
   useEffect(() => {
     const unsubscribe = hrmStore.subscribe((updated) => {
@@ -138,12 +142,43 @@ export function AuthProvider({ children }) {
     return unsubscribe;
   }, []);
 
-  // Real-time authentication & workspace initialization gate (no artificial delays)
+  // 1. Minimum 5-second (5000ms) smooth 0% -> 100% progress animation, independent of unrelated re-renders
+  useEffect(() => {
+    let active = true;
+    let rafId = null;
+    const MIN_DURATION_MS = 5000;
+    const startTime = performance.now();
+
+    setMinDurationComplete(false);
+    setInitProgress(0);
+
+    const tick = (now) => {
+      if (!active) return;
+      const elapsed = now - startTime;
+      const pct = Math.min(100, (elapsed / MIN_DURATION_MS) * 100);
+      setInitProgress(pct);
+
+      if (elapsed < MIN_DURATION_MS) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        setInitProgress(100);
+        setMinDurationComplete(true);
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+
+    return () => {
+      active = false;
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [initAttempt]);
+
+  // 2. Real-time authentication & workspace initialization in background (never delayed by the 5s visual timer)
   useEffect(() => {
     let active = true;
     let unsubAuth = null;
     let authTimeout = null;
-    let readyFrame = null;
 
     const finalizeInitialization = () => {
       if (!active) return;
@@ -158,21 +193,16 @@ export function AuthProvider({ children }) {
 
         setInitStage('Loading user profile...');
         setInitStage('Preparing your workspace...');
-
-        readyFrame = requestAnimationFrame(() => {
-          if (!active) return;
-          setInitStage('Ready');
-          setIsInitializing(false);
-        });
+        setAuthAndDataReady(true);
       } catch (err) {
         if (!active) return;
         console.error('[Workspace Init] Initialization failed:', err?.message || 'Unknown error');
         setInitError('Unable to verify your workspace permissions right now. Please check your connection and retry.');
-        setIsInitializing(false);
+        setAuthAndDataReady(false);
       }
     };
 
-    setIsInitializing(true);
+    setAuthAndDataReady(false);
     setInitError(null);
     setInitStage('Checking authentication...');
 
@@ -200,14 +230,14 @@ export function AuthProvider({ children }) {
             if (authTimeout) clearTimeout(authTimeout);
             console.error('[Firebase Auth] State check error:', err?.code || 'auth_error');
             setInitError('Authentication check could not be completed. Please retry or reset your session.');
-            setIsInitializing(false);
+            setAuthAndDataReady(false);
           }
         );
       } catch (err) {
         if (authTimeout) clearTimeout(authTimeout);
         console.error('[Firebase Auth] Listener setup failed:', err?.message || 'auth_init_failed');
         setInitError('Authentication service is temporarily unavailable. Please retry.');
-        setIsInitializing(false);
+        setAuthAndDataReady(false);
       }
     } else {
       finalizeInitialization();
@@ -217,13 +247,19 @@ export function AuthProvider({ children }) {
       active = false;
       if (typeof unsubAuth === 'function') unsubAuth();
       if (authTimeout) clearTimeout(authTimeout);
-      if (readyFrame) cancelAnimationFrame(readyFrame);
     };
   }, [initAttempt]);
 
+  const effectiveInitStage =
+    minDurationComplete && !authAndDataReady && !initError
+      ? 'Finalizing your workspace...'
+      : initStage;
+
   const retryInitialization = () => {
     setInitError(null);
-    setIsInitializing(true);
+    setAuthAndDataReady(false);
+    setMinDurationComplete(false);
+    setInitProgress(0);
     setInitStage('Initializing application...');
     setInitAttempt((prev) => prev + 1);
   };
@@ -1021,7 +1057,8 @@ export function AuthProvider({ children }) {
     permissions,
     sendPasswordReset,
     isInitializing,
-    initStage,
+    initStage: effectiveInitStage,
+    initProgress,
     initError,
     retryInitialization,
     resetToSafeSession,

@@ -55,12 +55,13 @@ function RootRouteRedirect() {
 }
 
 function AppRoutes() {
-  const { isInitializing, initStage, initError, retryInitialization, resetToSafeSession } = useAuth();
+  const { isInitializing, initStage, initProgress, initError, retryInitialization, resetToSafeSession } = useAuth();
 
   if (isInitializing || initError) {
     return (
       <PELoadingScreen
         statusText={initStage}
+        progress={initProgress}
         error={initError}
         onRetry={retryInitialization}
         onReturnToLogin={resetToSafeSession}
