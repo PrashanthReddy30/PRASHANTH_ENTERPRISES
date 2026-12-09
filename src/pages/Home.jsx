@@ -40,6 +40,32 @@ import {
 } from '../data/mockData';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { db, isFirebaseConfigured } from '../services/firebaseConfig';
+import {
+  collection,
+  addDoc,
+  onSnapshot,
+  serverTimestamp,
+  doc,
+  setDoc,
+  arrayUnion,
+  arrayRemove,
+  increment,
+} from 'firebase/firestore';
+
+function getDeterministicPostId(item) {
+  const empKey = String(item?.employeeId || item?.employeeName || item?.id || 'emp')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-');
+  const typeKey = String(item?.type || 'celebration')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-');
+  const yearMatch = String(item?.date || '').match(/\b(20\d{2})\b/);
+  const year = yearMatch ? yearMatch[1] : String(new Date().getFullYear());
+  return `${empKey}_${typeKey}_${year}`;
+}
 
 function normalizeHomeBranch(val) {
   const s = String(val || '').trim().toLowerCase();
@@ -188,6 +214,8 @@ export function Home() {
     : initialCelebrations;
 
   const [celebrations, setCelebrations] = useState(initialData);
+  const [firestoreWishesByPost, setFirestoreWishesByPost] = useState({});
+  const [wishErrorToast, setWishErrorToast] = useState(null);
   const [celebrationFilter, setCelebrationFilter] = useState('all');
   const [activeWishInput, setActiveWishInput] = useState({});
   const [wishSentNotification, setWishSentNotification] = useState(null);
@@ -259,6 +287,50 @@ export function Home() {
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
   }, [selectedPosterModal]);
+
+  // Real-time onSnapshot subscription for celebrationWishes collection
+  useEffect(() => {
+    if (!isFirebaseConfigured() || !db) return;
+    const unsub = onSnapshot(
+      collection(db, 'celebrationWishes'),
+      (snapshot) => {
+        const grouped = {};
+        snapshot.forEach((docSnap) => {
+          const data = docSnap.data() || {};
+          const postId = data.postId;
+          if (!postId) return;
+          const createdMs =
+            typeof data.createdAt?.toMillis === 'function'
+              ? data.createdAt.toMillis()
+              : (data.createdAt ? new Date(data.createdAt).getTime() : 0);
+          if (!grouped[postId]) grouped[postId] = [];
+          grouped[postId].push({
+            id: docSnap.id,
+            postId,
+            from: data.authorName || 'Colleague',
+            role: data.authorRole || 'Team Member',
+            avatar: data.authorAvatar || '',
+            message: data.message || '',
+            likes: Number(data.likes || 0),
+            likedBy: Array.isArray(data.likedBy) ? data.likedBy : [],
+            createdMs,
+            time: createdMs ? new Date(createdMs).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'Just now',
+            isFirestore: true,
+          });
+        });
+        Object.keys(grouped).forEach((pid) => {
+          grouped[pid].sort((a, b) => (b.createdMs || 0) - (a.createdMs || 0));
+        });
+        setFirestoreWishesByPost(grouped);
+      },
+      (err) => {
+        console.error('[Wishes & Celebrations] Failed to subscribe to celebrationWishes:', err);
+        setWishErrorToast('Unable to load live celebration wishes from Firestore.');
+        setTimeout(() => setWishErrorToast(null), 4000);
+      }
+    );
+    return () => unsub();
+  }, []);
 
   // Sync celebrations when store updates
   React.useEffect(() => {
@@ -360,31 +432,49 @@ export function Home() {
     }
   ];
 
-  const handleSendWish = (celebrationId, customText) => {
+  const handleSendWish = async (celebrationId, customText) => {
     const textToSend = customText || activeWishInput[celebrationId];
     if (!textToSend || !textToSend.trim()) return;
+    const trimmedMessage = textToSend.trim();
+    const targetPost = celebrations.find(c => c.id === celebrationId);
+    const postId = getDeterministicPostId(targetPost || { id: celebrationId });
 
-    const newWish = {
-      id: `w-${Date.now()}`,
-      from: activeUser.name,
-      role: activeUser.role,
-      avatar: activeUser.avatar,
-      message: textToSend.trim(),
-      time: "Just now",
-      likes: 1
-    };
-
-    setCelebrations(prev => prev.map(c => {
-      if (c.id === celebrationId) {
-        return {
-          ...c,
-          wishes: [newWish, ...(c.wishes || [])]
-        };
+    if (isFirebaseConfigured() && db) {
+      try {
+        await addDoc(collection(db, 'celebrationWishes'), {
+          postId,
+          authorId: activeUser.id,
+          authorName: activeUser.name,
+          authorRole: activeUser.role || activeUser.systemRole || 'Team Member',
+          authorAvatar: activeUser.avatar || '',
+          message: trimmedMessage,
+          likes: 0,
+          likedBy: [],
+          createdAt: serverTimestamp(),
+        });
+      } catch (err) {
+        console.error('[Wishes & Celebrations] Failed to save wish to Firestore:', err);
+        setWishErrorToast('Failed to save your wish to Firestore. Please try again.');
+        setTimeout(() => setWishErrorToast(null), 4000);
+        return;
       }
-      return c;
-    }));
+    } else {
+      const newWish = {
+        id: `w-${Date.now()}`,
+        from: activeUser.name,
+        role: activeUser.role,
+        avatar: activeUser.avatar,
+        message: trimmedMessage,
+        time: 'Just now',
+        likes: 0,
+        likedBy: [],
+      };
+      setCelebrations(prev => prev.map(c => (
+        c.id === celebrationId ? { ...c, wishes: [newWish, ...(c.wishes || [])] } : c
+      )));
+    }
 
-    // Dispatch to store if unified post
+    // Also mirror in local store if available
     try {
       if (hrmStore && hrmStore.addCelebrationWish) {
         hrmStore.addCelebrationWish(celebrationId, {
@@ -392,12 +482,10 @@ export function Home() {
           senderName: activeUser.name,
           senderAvatar: activeUser.avatar,
           senderRole: activeUser.role,
-          text: textToSend.trim()
+          text: trimmedMessage,
         });
       }
-    } catch (e) {
-      // Local state already updated
-    }
+    } catch (_) {}
 
     // Clear input & close emoji picker
     setActiveWishInput(prev => ({ ...prev, [celebrationId]: '' }));
@@ -412,7 +500,32 @@ export function Home() {
     }, 3500);
   };
 
-  const handleLikeWish = (celebrationId, wishId) => {
+  const handleLikeWish = async (celebrationId, wishId) => {
+    const targetPost = celebrations.find(c => c.id === celebrationId);
+    const postId = getDeterministicPostId(targetPost || { id: celebrationId });
+    const firestoreWishes = firestoreWishesByPost[postId] || [];
+    const targetFirestoreWish = firestoreWishes.find(w => w.id === wishId);
+
+    if (isFirebaseConfigured() && db && targetFirestoreWish?.isFirestore) {
+      const alreadyLiked = (targetFirestoreWish.likedBy || []).includes(activeUser.id);
+      try {
+        await setDoc(
+          doc(db, 'celebrationWishes', wishId),
+          {
+            likes: increment(alreadyLiked ? -1 : 1),
+            likedBy: alreadyLiked ? arrayRemove(activeUser.id) : arrayUnion(activeUser.id),
+          },
+          { merge: true }
+        );
+      } catch (err) {
+        console.error('[Wishes & Celebrations] Failed to update like in Firestore:', err);
+        setWishErrorToast('Failed to update like in Firestore. Please try again.');
+        setTimeout(() => setWishErrorToast(null), 4000);
+      }
+      return;
+    }
+
+    // Fallback for default/seeded local wishes
     setCelebrations(prev => prev.map(c => {
       if (c.id === celebrationId) {
         return {
@@ -432,12 +545,22 @@ export function Home() {
       if (hrmStore && hrmStore.likeCelebrationWish) {
         hrmStore.likeCelebrationWish(celebrationId, activeUser.id, activeUser.name);
       }
-    } catch (e) {
-      // Local state already updated
-    }
+    } catch (_) {}
   };
 
-  const filteredCelebrations = celebrations.filter(item => {
+  const celebrationsWithFirestoreWishes = celebrations.map((item) => {
+    const postId = getDeterministicPostId(item);
+    const fsWishes = firestoreWishesByPost[postId] || [];
+    const defaultWishes = item.wishes || [];
+    const fsMsgKeys = new Set(fsWishes.map((w) => `${w.from}::${w.message}`));
+    const mergedWishes = [
+      ...fsWishes,
+      ...defaultWishes.filter((w) => !fsMsgKeys.has(`${w.from}::${w.message}`)),
+    ];
+    return { ...item, postId, wishes: mergedWishes };
+  });
+
+  const filteredCelebrations = celebrationsWithFirestoreWishes.filter(item => {
     if (celebrationFilter === 'all') return true;
     if (celebrationFilter === 'new_joinee') return item.type === 'new_joinee';
     if (celebrationFilter === 'birthday') return item.type === 'birthday';
@@ -447,6 +570,12 @@ export function Home() {
 
   return (
     <div className="space-y-6 animate-fade-in">
+      {wishErrorToast && (
+        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-600 px-4 py-3 text-xs font-semibold text-white shadow-lg">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{wishErrorToast}</span>
+        </div>
+      )}
       {accessDeniedMsg && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800">
           <div className="flex items-center gap-2">
