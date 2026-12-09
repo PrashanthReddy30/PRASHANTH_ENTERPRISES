@@ -411,22 +411,24 @@ export function PayrollManagement() {
   };
 
   // Process New Payroll Period
-  const handleGeneratePreview = (periodLabel, year, month) => {
+  const handleGeneratePreview = async (periodLabel, year, month) => {
     try {
       const run = hrmStore.processPayrollRun(periodLabel, year, month, currentUser.id, currentUser.name);
+      await hrmStore.awaitLastWrite();
       const key = `${year}-${String(month).padStart(2, '0')}`;
       setSelectedPeriodKey(key);
-      showToast(`Payroll calculation generated for ${periodLabel}. Gross: ₹${(isBranchLocked || activeBranch !== 'ALL' ? branchMetrics.gross : run.totalGross).toLocaleString()}`);
+      showToast(`Payroll calculation saved to Firestore for ${periodLabel}. Gross: ₹${(isBranchLocked || activeBranch !== 'ALL' ? branchMetrics.gross : run.totalGross).toLocaleString()}`);
     } catch (err) {
       alert(`Payroll calculation failed: ${err.message}`);
     }
   };
 
   // Finalize & Approve Payroll
-  const handleApprovePayroll = (runId) => {
+  const handleApprovePayroll = async (runId) => {
     try {
       const approved = hrmStore.approvePayrollRun(runId, currentUser.id, currentUser.name);
-      showToast(`Payroll finalized and payslips published for ${approved.period}!`);
+      await hrmStore.awaitLastWrite();
+      showToast(`Payroll finalized and saved to Firestore for ${approved.period}!`);
     } catch (err) {
       alert(`Approval failed: ${err.message}`);
     }

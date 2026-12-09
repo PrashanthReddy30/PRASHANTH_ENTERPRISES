@@ -304,12 +304,13 @@ service cloud.firestore {
     setIsMatrixModified(true);
   };
 
-  const handleSaveMatrix = () => {
+  const handleSaveMatrix = async () => {
     try {
       hrmStore.updateRolePermissions(matrixForm, currentUser.id, currentUser.name);
+      await hrmStore.awaitLastWrite();
       setIsMatrixModified(false);
       setShowSaveConfirmModal(false);
-      showToast('Enterprise Role Matrix updated! Live permissions enforced across the portal.');
+      showToast('Enterprise Role Matrix saved to Firestore! Live permissions enforced across the portal.');
     } catch (err) {
       alert(`Failed to save matrix: ${err.message}`);
     }

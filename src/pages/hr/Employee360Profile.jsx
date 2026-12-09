@@ -247,29 +247,31 @@ export function Employee360Profile({ employeeId: propEmployeeId, onBack: propOnB
   ];
 
   // Actions
-  const handleSavePersonal = (e) => {
+  const handleSavePersonal = async (e) => {
     e.preventDefault();
     try {
       hrmStore.updateEmployeePersonal(employee.id, personalForm, currentUser.id, currentUser.name);
-      showToast('Personal information updated and recorded in audit ledger.');
+      await hrmStore.awaitLastWrite();
+      showToast('Personal information saved to Firestore and recorded in audit ledger.');
       setShowEditPersonalModal(false);
     } catch (err) {
       alert(err.message);
     }
   };
 
-  const handleSaveEmployment = (e) => {
+  const handleSaveEmployment = async (e) => {
     e.preventDefault();
     try {
       hrmStore.updateEmployeeEmployment(employee.id, employmentForm, currentUser.id, currentUser.name);
-      showToast('Employment details updated and audited.');
+      await hrmStore.awaitLastWrite();
+      showToast('Employment details saved to Firestore and audited.');
       setShowEditEmploymentModal(false);
     } catch (err) {
       alert(err.message);
     }
   };
 
-  const handleReassignManager = (e) => {
+  const handleReassignManager = async (e) => {
     e.preventDefault();
     if (!selectedNewManagerId) {
       alert('Please select a manager from the corporate roster.');
@@ -277,18 +279,20 @@ export function Employee360Profile({ employeeId: propEmployeeId, onBack: propOnB
     }
     try {
       hrmStore.reassignManager(employee.id, selectedNewManagerId, currentUser.id, currentUser.name);
-      showToast(`Reporting manager successfully reassigned.`);
+      await hrmStore.awaitLastWrite();
+      showToast(`Reporting manager successfully reassigned and saved to Firestore.`);
       setShowReassignManagerModal(false);
     } catch (err) {
       alert(`Assignment prohibited: ${err.message}`);
     }
   };
 
-  const handleAddEducation = (e) => {
+  const handleAddEducation = async (e) => {
     e.preventDefault();
     try {
       hrmStore.addEmployeeEducation(employee.id, newEduForm, currentUser.id, currentUser.name);
-      showToast('Education credential added successfully.');
+      await hrmStore.awaitLastWrite();
+      showToast('Education credential saved to Firestore.');
       setShowAddEducationModal(false);
       setNewEduForm({ qualification: '', degree: '', specialization: '', institution: '', university: '', yearOfPassing: '2020', percentage: '', certificateName: 'Degree_Certificate.pdf' });
     } catch (err) {
@@ -296,11 +300,12 @@ export function Employee360Profile({ employeeId: propEmployeeId, onBack: propOnB
     }
   };
 
-  const handleAddExperience = (e) => {
+  const handleAddExperience = async (e) => {
     e.preventDefault();
     try {
       hrmStore.addEmployeeExperience(employee.id, newExpForm, currentUser.id, currentUser.name);
-      showToast('Prior employment record added successfully.');
+      await hrmStore.awaitLastWrite();
+      showToast('Prior employment record saved to Firestore.');
       setShowAddExperienceModal(false);
       setNewExpForm({ companyName: '', designation: '', startDate: '2021-01-01', endDate: '2023-12-31', totalExperience: '3 Years', documentName: 'Relieving_Experience_Letter.pdf' });
     } catch (err) {
@@ -409,47 +414,52 @@ export function Employee360Profile({ employeeId: propEmployeeId, onBack: propOnB
   };
 
   // NEW handlers
-  const handleSaveOverview = (e) => {
+  const handleSaveOverview = async (e) => {
     e.preventDefault();
     try {
       hrmStore.updateEmployeeOverview(employee.id, overviewForm, currentUser.id, currentUser.name);
-      showToast('Overview updated and audit log recorded.');
+      await hrmStore.awaitLastWrite();
+      showToast('Overview saved to Firestore and audit log recorded.');
       setShowEditOverviewModal(false);
     } catch (err) { alert(err.message); }
   };
 
-  const handleSaveLeaveBalance = (e) => {
+  const handleSaveLeaveBalance = async (e) => {
     e.preventDefault();
     try {
       hrmStore.updateLeaveLedger(employee.id, leaveBalanceForm, currentUser.id, currentUser.name);
-      showToast('Leave balances updated and audit log recorded.');
+      await hrmStore.awaitLastWrite();
+      showToast('Leave balances saved to Firestore and audit log recorded.');
       setShowEditLeaveBalanceModal(false);
     } catch (err) { alert(err.message); }
   };
 
-  const handleSaveBiometric = (e) => {
+  const handleSaveBiometric = async (e) => {
     e.preventDefault();
     try {
       hrmStore.updateBiometricId(employee.id, biometricForm.biometricId, currentUser.id, currentUser.name);
-      showToast('Biometric ID updated and audit log recorded.');
+      await hrmStore.awaitLastWrite();
+      showToast('Biometric ID saved to Firestore and audit log recorded.');
       setShowEditBiometricModal(false);
     } catch (err) { alert(err.message); }
   };
 
-  const handleSaveBank = (e) => {
+  const handleSaveBank = async (e) => {
     e.preventDefault();
     try {
       hrmStore.updateBankDetails(employee.id, bankForm, currentUser.id, currentUser.name);
-      showToast('Bank details updated and audit log recorded.');
+      await hrmStore.awaitLastWrite();
+      showToast('Bank details saved to Firestore and audit log recorded.');
       setShowEditBankModal(false);
     } catch (err) { alert(err.message); }
   };
 
-  const handleSaveStatus = (e) => {
+  const handleSaveStatus = async (e) => {
     e.preventDefault();
     try {
       hrmStore.updateEmployeeStatus(employee.id, statusForm.status, statusForm.statusReason, currentUser.id, currentUser.name);
-      showToast('Employee status updated and audit log recorded.');
+      await hrmStore.awaitLastWrite();
+      showToast('Employee status saved to Firestore and audit log recorded.');
       setShowEditStatusModal(false);
     } catch (err) { alert(err.message); }
   };
