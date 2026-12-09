@@ -47,16 +47,29 @@ import GlobalAdminDashboard from './pages/admin/GlobalAdminDashboard';
 import BranchMonitor from './pages/admin/BranchMonitor';
 import FinancePayrollManagement from './pages/finance/FinancePayrollManagement';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
+import { PELoadingScreen } from './components/common/PELoadingScreen';
 
 // Root Route Landing Redirect Component (All 6 roles land on Employee Home /home)
 function RootRouteRedirect() {
   return <Navigate to="/home" replace />;
 }
 
-export function App() {
+function AppRoutes() {
+  const { isInitializing, initStage, initError, retryInitialization, resetToSafeSession } = useAuth();
+
+  if (isInitializing || initError) {
+    return (
+      <PELoadingScreen
+        statusText={initStage}
+        error={initError}
+        onRetry={retryInitialization}
+        onReturnToLogin={resetToSafeSession}
+      />
+    );
+  }
+
   return (
-    <AuthProvider>
-      <BrowserRouter>
+    <BrowserRouter>
         <Routes>
           {/* Public / Standalone Candidate Self-Service Onboarding Portal */}
           <Route path="onboarding/:token" element={<EmployeeOnboardingPortal />} />
@@ -129,6 +142,13 @@ export function App() {
           </Route>
         </Routes>
       </BrowserRouter>
+  );
+}
+
+export function App() {
+  return (
+    <AuthProvider>
+      <AppRoutes />
     </AuthProvider>
   );
 }

@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { hrmStore } from '../services/hrmDataStore';
 import { auth, isFirebaseConfigured } from '../services/firebaseConfig';
-import { sendPasswordResetEmail } from 'firebase/auth';
+import { sendPasswordResetEmail, onAuthStateChanged } from 'firebase/auth';
 
 // Static, unfiltered master test personas for all 6 tiers
 export const TEST_PERSONAS = {
@@ -126,6 +126,10 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   // Store data listener
   const [storeData, setStoreData] = useState(() => hrmStore.data);
+  const [isInitializing, setIsInitializing] = useState(true);
+  const [initStage, setInitStage] = useState('Initializing application...');
+  const [initError, setInitError] = useState(null);
+  const [initAttempt, setInitAttempt] = useState(0);
 
   useEffect(() => {
     const unsubscribe = hrmStore.subscribe((updated) => {
@@ -133,6 +137,109 @@ export function AuthProvider({ children }) {
     });
     return unsubscribe;
   }, []);
+
+  // Real-time authentication & workspace initialization gate (no artificial delays)
+  useEffect(() => {
+    let active = true;
+    let unsubAuth = null;
+    let authTimeout = null;
+    let readyFrame = null;
+
+    const finalizeInitialization = () => {
+      if (!active) return;
+      try {
+        setInitStage('Verifying permissions...');
+        const hasMatrix = Array.isArray(hrmStore.data?.rolePermissions) && hrmStore.data.rolePermissions.length > 0;
+        const hasEmployees = Array.isArray(hrmStore.data?.employees) && hrmStore.data.employees.length > 0;
+
+        if (!hasMatrix || !hasEmployees) {
+          throw new Error('Workspace configuration could not be loaded. Please retry.');
+        }
+
+        setInitStage('Loading user profile...');
+        setInitStage('Preparing your workspace...');
+
+        readyFrame = requestAnimationFrame(() => {
+          if (!active) return;
+          setInitStage('Ready');
+          setIsInitializing(false);
+        });
+      } catch (err) {
+        if (!active) return;
+        console.error('[Workspace Init] Initialization failed:', err?.message || 'Unknown error');
+        setInitError('Unable to verify your workspace permissions right now. Please check your connection and retry.');
+        setIsInitializing(false);
+      }
+    };
+
+    setIsInitializing(true);
+    setInitError(null);
+    setInitStage('Checking authentication...');
+
+    if (isFirebaseConfigured() && auth) {
+      let authResolved = false;
+      authTimeout = setTimeout(() => {
+        if (!authResolved && active) {
+          authResolved = true;
+          finalizeInitialization();
+        }
+      }, 3500);
+
+      try {
+        unsubAuth = onAuthStateChanged(
+          auth,
+          () => {
+            if (!authResolved && active) {
+              authResolved = true;
+              if (authTimeout) clearTimeout(authTimeout);
+              finalizeInitialization();
+            }
+          },
+          (err) => {
+            if (!active) return;
+            if (authTimeout) clearTimeout(authTimeout);
+            console.error('[Firebase Auth] State check error:', err?.code || 'auth_error');
+            setInitError('Authentication check could not be completed. Please retry or reset your session.');
+            setIsInitializing(false);
+          }
+        );
+      } catch (err) {
+        if (authTimeout) clearTimeout(authTimeout);
+        console.error('[Firebase Auth] Listener setup failed:', err?.message || 'auth_init_failed');
+        setInitError('Authentication service is temporarily unavailable. Please retry.');
+        setIsInitializing(false);
+      }
+    } else {
+      finalizeInitialization();
+    }
+
+    return () => {
+      active = false;
+      if (typeof unsubAuth === 'function') unsubAuth();
+      if (authTimeout) clearTimeout(authTimeout);
+      if (readyFrame) cancelAnimationFrame(readyFrame);
+    };
+  }, [initAttempt]);
+
+  const retryInitialization = () => {
+    setInitError(null);
+    setIsInitializing(true);
+    setInitStage('Initializing application...');
+    setInitAttempt((prev) => prev + 1);
+  };
+
+  const resetToSafeSession = () => {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem('activePersona');
+        localStorage.removeItem('pe_hrm_active_user_id');
+      }
+    } catch (_) {}
+    setActivePersona(null);
+    setActiveUserId('PE001');
+    setCurrentPortal('EMPLOYEE');
+    retryInitialization();
+  };
 
   // Explicit active persona object stored in state & localStorage
   const [activePersona, setActivePersona] = useState(() => {
@@ -913,6 +1020,11 @@ export function AuthProvider({ children }) {
     setSelectedBranchFilter,
     permissions,
     sendPasswordReset,
+    isInitializing,
+    initStage,
+    initError,
+    retryInitialization,
+    resetToSafeSession,
     storeData: sanitizedStoreData,
     rawStoreData: storeData,
     hrmStore
