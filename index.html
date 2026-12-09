@@ -15,13 +15,225 @@
     <meta name="description" content="Prashanth Enterprises HRM - Progressive Web App for Local Intranet and Mobile" />
     
     <title>Prashanth Enterprises HRM</title>
-    <!-- Google Fonts -->
+    <!-- Critical Inline Preloader Styles (renders immediately before external CSS/JS) -->
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        background-color: #0B141E;
+      }
+      #pe-html-preloader {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        min-height: 100dvh;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2.5rem 1.5rem;
+        box-sizing: border-box;
+        background-color: #0B141E;
+        font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+      }
+      #pe-html-card {
+        width: 100%;
+        max-width: 24rem;
+        border-radius: 1rem;
+        border: 1px solid #263C54;
+        background-color: #122133;
+        padding: 2.25rem 1.75rem;
+        box-sizing: border-box;
+        text-align: center;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.55);
+      }
+      @media (min-width: 640px) {
+        #pe-html-card {
+          padding: 2.5rem 2.25rem;
+        }
+      }
+      #pe-html-emblem {
+        position: relative;
+        margin: 0 auto 1.5rem;
+        width: 5rem;
+        height: 5rem;
+        border-radius: 1rem;
+        border: 1px solid #263C54;
+        background-color: #0B141E;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #pe-html-emblem-accent {
+        position: absolute;
+        top: 0;
+        left: 1.25rem;
+        right: 1.25rem;
+        height: 2px;
+        border-radius: 9999px;
+        background-color: #A78BFA;
+        opacity: 0.75;
+      }
+      #pe-html-title {
+        margin: 0;
+        font-size: 0.9375rem;
+        font-weight: 700;
+        letter-spacing: 0.22em;
+        color: #F1F5F9;
+        text-transform: uppercase;
+      }
+      #pe-html-subtitle {
+        margin: 0.375rem 0 0;
+        font-size: 0.65rem;
+        font-weight: 500;
+        letter-spacing: 0.18em;
+        color: #94A3B8;
+        text-transform: uppercase;
+      }
+      #pe-html-track {
+        margin-top: 1.75rem;
+        height: 0.375rem;
+        width: 100%;
+        overflow: hidden;
+        border-radius: 9999px;
+        border: 1px solid #263C54;
+        background-color: #0B141E;
+      }
+      #pe-html-fill {
+        height: 100%;
+        width: 0%;
+        border-radius: 9999px;
+        background: linear-gradient(90deg, #94A3B8 0%, #E2E8F0 65%, #A78BFA 100%);
+        transition: width 75ms linear;
+      }
+      #pe-html-status-row {
+        margin-top: 0.875rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: #CBD5E1;
+        letter-spacing: 0.025em;
+      }
+      #pe-html-pct {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.6875rem;
+        font-weight: 600;
+        color: #E2E8F0;
+        font-variant-numeric: tabular-nums;
+      }
+      #pe-html-error {
+        display: none;
+        margin-top: 1.5rem;
+        border-radius: 0.75rem;
+        border: 1px solid #263C54;
+        background-color: #0B141E;
+        padding: 1rem;
+        text-align: left;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #pe-html-fill {
+          transition: none !important;
+        }
+      }
+    </style>
+    <!-- Google Fonts (non-blocking for inline preloader) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   </head>
-  <body class="bg-slate-50 text-slate-900 antialiased font-sans select-none sm:select-auto">
+  <body class="bg-slate-50 text-slate-900 antialiased font-sans select-none sm:select-auto" style="background-color: #0B141E;">
+    <div id="pe-html-preloader" role="status" aria-live="polite" aria-label="Loading Prashanth Enterprises HRMS">
+      <div id="pe-html-card">
+        <div id="pe-html-emblem">
+          <span id="pe-html-emblem-accent" aria-hidden="true"></span>
+          <svg viewBox="0 0 80 80" width="48" height="48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="PE Monogram">
+            <defs>
+              <linearGradient id="peHtmlSilver" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#F1F5F9" />
+                <stop offset="55%" stop-color="#CBD5E1" />
+                <stop offset="100%" stop-color="#94A3B8" />
+              </linearGradient>
+            </defs>
+            <path d="M15 58V22H31C37.6 22 42 25.8 42 31.8C42 37.8 37.6 41.6 31 41.6H21.5V58H15ZM21.5 36.2H30.4C33.8 36.2 35.6 34.5 35.6 31.8C35.6 29.1 33.8 27.4 30.4 27.4H21.5V36.2Z" fill="url(#peHtmlSilver)" />
+            <path d="M46.5 58V22H66V27.5H53V36.8H63.5V42.2H53V52.5H66.5V58H46.5Z" fill="url(#peHtmlSilver)" />
+            <rect x="53" y="37.4" width="10.5" height="4.2" rx="0.8" fill="#A78BFA" fill-opacity="0.85" />
+          </svg>
+        </div>
+        <h1 id="pe-html-title">PRASHANTH ENTERPRISES</h1>
+        <p id="pe-html-subtitle">HUMAN RESOURCE MANAGEMENT SYSTEM</p>
+
+        <div id="pe-html-progress-wrap">
+          <div id="pe-html-track">
+            <div id="pe-html-fill"></div>
+          </div>
+          <div id="pe-html-status-row">
+            <span>Preparing your workspace...</span>
+            <span id="pe-html-pct">0%</span>
+          </div>
+        </div>
+
+        <div id="pe-html-error">
+          <p style="margin:0 0 0.375rem;font-size:0.75rem;font-weight:600;color:#FDA4AF;">Unable to initialize application</p>
+          <p style="margin:0 0 0.75rem;font-size:0.6875rem;line-height:1.5;color:#CBD5E1;">Please check your network connection and retry loading the workspace.</p>
+          <button type="button" onclick="window.location.reload()" style="width:100%;border-radius:0.5rem;border:1px solid #263C54;background:#1E334D;color:#F1F5F9;padding:0.5rem 0.75rem;font-size:0.75rem;font-weight:600;cursor:pointer;">Retry</button>
+        </div>
+      </div>
+    </div>
+
     <div id="root"></div>
+
+    <script>
+      (function () {
+        window.__PE_BOOT_TIME__ = (window.performance && performance.now) ? performance.now() : Date.now();
+        window.__PE_REACT_MOUNTED__ = false;
+
+        var fillEl = document.getElementById('pe-html-fill');
+        var pctEl = document.getElementById('pe-html-pct');
+        var progressWrap = document.getElementById('pe-html-progress-wrap');
+        var errorEl = document.getElementById('pe-html-error');
+        var rafId = null;
+
+        function showBootError() {
+          if (window.__PE_REACT_MOUNTED__) return;
+          if (rafId && window.cancelAnimationFrame) cancelAnimationFrame(rafId);
+          if (progressWrap) progressWrap.style.display = 'none';
+          if (errorEl) errorEl.style.display = 'block';
+        }
+
+        function tickBootProgress() {
+          if (window.__PE_REACT_MOUNTED__) return;
+          var now = (window.performance && performance.now) ? performance.now() : Date.now();
+          var elapsed = now - window.__PE_BOOT_TIME__;
+          var pct = Math.min(99, Math.round((elapsed / 5000) * 100));
+          if (fillEl) fillEl.style.width = pct + '%';
+          if (pctEl) pctEl.textContent = pct + '%';
+          if (elapsed < 5000 && window.requestAnimationFrame) {
+            rafId = requestAnimationFrame(tickBootProgress);
+          }
+        }
+
+        if (window.requestAnimationFrame) {
+          rafId = requestAnimationFrame(tickBootProgress);
+        }
+
+        window.addEventListener('error', function (evt) {
+          if (!window.__PE_REACT_MOUNTED__ && evt && evt.target && evt.target.tagName === 'SCRIPT') {
+            showBootError();
+          }
+        }, true);
+
+        setTimeout(function () {
+          if (!window.__PE_REACT_MOUNTED__) {
+            showBootError();
+          }
+        }, 25000);
+      })();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
