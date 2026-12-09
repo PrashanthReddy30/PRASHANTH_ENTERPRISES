@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Calendar, Search, UserPlus, AlertCircle } from 'lucide-react';
+import { useToast } from '../../context/ToastContext';
 
 function calculateInclusiveDays(fromDate, toDate) {
   if (!fromDate || !toDate) return 0;
@@ -19,6 +20,7 @@ export function RequestLeaveDrawer({
   allEmployees = [],
   onSubmitLeave,
 }) {
+  const { showToast } = useToast();
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [leaveType, setLeaveType] = useState('');
@@ -101,15 +103,21 @@ export function RequestLeaveDrawer({
     setErrorMsg('');
 
     if (!fromDate || !toDate) {
-      setErrorMsg('Please select both From and To dates.');
+      const msg = 'Please select both From and To dates.';
+      setErrorMsg(msg);
+      showToast({ type: 'error', title: 'Leave request incomplete', subtitle: msg });
       return;
     }
     if (computedDays <= 0) {
-      setErrorMsg('To date must be on or after From date.');
+      const msg = 'To date must be on or after From date.';
+      setErrorMsg(msg);
+      showToast({ type: 'error', title: 'Invalid date range', subtitle: msg });
       return;
     }
     if (!leaveType) {
-      setErrorMsg('Please select the type of leave you want to apply.');
+      const msg = 'Please select the type of leave you want to apply.';
+      setErrorMsg(msg);
+      showToast({ type: 'error', title: 'Leave type required', subtitle: msg });
       return;
     }
 
@@ -124,7 +132,9 @@ export function RequestLeaveDrawer({
         notifiedEmployees,
       });
     } catch (err) {
-      setErrorMsg(err?.message || 'Failed to submit leave request.');
+      const msg = err?.message || 'Failed to submit leave request.';
+      setErrorMsg(msg);
+      showToast({ type: 'error', title: 'Leave submission failed', subtitle: msg });
       setIsSubmitting(false);
     }
   };

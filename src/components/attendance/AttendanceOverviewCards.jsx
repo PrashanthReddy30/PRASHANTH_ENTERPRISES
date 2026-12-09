@@ -257,9 +257,15 @@ export function AttendanceOverviewCards({
       setOdForm({ requestCategory: 'Work From Home (WFH)', fromDate: '', toDate: '', note: '' });
       setNotifiedList([]);
       setNotifySearch('');
-      onToast?.(`${odForm.requestCategory} request submitted and saved to Firestore.`);
+      onToast?.({
+        type: 'success',
+        title: 'Work From Home / On Duty successfully applied',
+        subtitle: `${odForm.requestCategory} (${odForm.fromDate} to ${odForm.toDate}) saved to Firestore.`,
+      });
     } catch (err) {
-      setOdError(err?.message || 'Failed to save request.');
+      const msg = err?.message || 'Failed to save request.';
+      setOdError(msg);
+      onToast?.({ type: 'error', title: 'Request failed', subtitle: msg });
     } finally {
       setOdSubmitting(false);
     }
@@ -307,9 +313,15 @@ export function AttendanceOverviewCards({
         durationOrTime: '1 hour (09:00 AM - 10:00 AM)',
         reason: '',
       });
-      onToast?.(`${partialForm.partialType} request submitted and saved to Firestore.`);
+      onToast?.({
+        type: 'success',
+        title: 'Partial day request successfully applied',
+        subtitle: `${partialForm.partialType} (${partialForm.date}) saved to Firestore.`,
+      });
     } catch (err) {
-      setPartialError(err?.message || 'Failed to save partial day request.');
+      const msg = err?.message || 'Failed to save partial day request.';
+      setPartialError(msg);
+      onToast?.({ type: 'error', title: 'Request failed', subtitle: msg });
     } finally {
       setPartialSubmitting(false);
     }

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X, AlertCircle } from 'lucide-react';
+import { useToast } from '../../context/ToastContext';
 
 export function AttendanceRegularizationDrawer({
   isOpen,
@@ -15,6 +16,7 @@ export function AttendanceRegularizationDrawer({
   setRegReason,
   onSubmitRegularization,
 }) {
+  const { showToast } = useToast();
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -38,7 +40,9 @@ export function AttendanceRegularizationDrawer({
     setErrorMsg('');
 
     if (!regReason || !regReason.trim()) {
-      setErrorMsg('Please enter a reason for attendance regularization.');
+      const msg = 'Please enter a reason for attendance regularization.';
+      setErrorMsg(msg);
+      showToast({ type: 'error', title: 'Reason required', subtitle: msg });
       return;
     }
 
@@ -51,7 +55,9 @@ export function AttendanceRegularizationDrawer({
         regReason: regReason.trim(),
       });
     } catch (err) {
-      setErrorMsg(err?.message || 'Failed to submit attendance regularization.');
+      const msg = err?.message || 'Failed to submit attendance regularization.';
+      setErrorMsg(msg);
+      showToast({ type: 'error', title: 'Regularization failed', subtitle: msg });
       setIsSubmitting(false);
     }
   };
