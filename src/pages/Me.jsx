@@ -2295,89 +2295,20 @@ export function Me() {
         </div>
       )}
 
-      {/* Modal: Attendance Regularization */}
-      {showRegularizeModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl animate-scale-up border border-slate-200">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">Attendance Regularization</h3>
-                <p className="text-xs text-slate-500">For {formattedDate} 2026</p>
-              </div>
-              <button onClick={() => setShowRegularizeModal(false)} className="text-slate-400 hover:text-slate-700">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <form onSubmit={handleApplyRegularize} className="mt-4 space-y-3.5">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Regularization Type</label>
-                <select
-                  value={regPunchType}
-                  onChange={(e) => setRegPunchType(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 p-2.5 text-xs font-medium text-slate-800 outline-none focus:border-brand-500"
-                >
-                  <option>Missing In-Punch</option>
-                  <option>Missing Out-Punch</option>
-                  <option>Both Punches Missing</option>
-                  <option>Biometric Scanner Failed / Fingerprint Error</option>
-                  <option>Official Client Site Visit (On-Duty)</option>
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Correct Time</label>
-                  <input
-                    type="text"
-                    value={regTime}
-                    onChange={(e) => setRegTime(e.target.value)}
-                    placeholder="e.g. 09:00:00 AM"
-                    className="w-full rounded-xl border border-slate-300 p-2.5 text-xs font-mono text-slate-800 outline-none focus:border-brand-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Terminal</label>
-                  <input
-                    type="text"
-                    readOnly
-                    value="Hyderabad maindoor"
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-600 outline-none"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Reason for Regularization</label>
-                <textarea
-                  required
-                  rows="3"
-                  placeholder="Please state why attendance punch was missing or unrecorded..."
-                  value={regReason}
-                  onChange={(e) => setRegReason(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 p-2.5 text-xs font-medium text-slate-800 outline-none focus:border-brand-500"
-                />
-              </div>
-              <div className="rounded-xl bg-indigo-50 border border-indigo-100 p-3 text-xs text-indigo-900">
-                <p className="font-semibold">Reporting Approver:</p>
-                <p className="text-[11px] text-indigo-700 mt-0.5">Sunil Verma (Engineering Director) • Matrix Punch Sync ID: EMP-1042</p>
-              </div>
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setShowRegularizeModal(false)}
-                  className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-700 shadow-sm"
-                >
-                  Submit Regularization
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* Right-Side Slide-Over Drawer: Attendance Regularization */}
+      <AttendanceRegularizationDrawer
+        isOpen={showRegularizeModal}
+        onClose={() => setShowRegularizeModal(false)}
+        formattedDate={formattedDate}
+        employee={employee}
+        regPunchType={regPunchType}
+        setRegPunchType={setRegPunchType}
+        regTime={regTime}
+        setRegTime={setRegTime}
+        regReason={regReason}
+        setRegReason={setRegReason}
+        onSubmitRegularization={handleApplyRegularize}
+      />
     </div>
   );
 }
