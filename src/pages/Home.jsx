@@ -942,39 +942,50 @@ export function Home() {
         </div>
       )}
 
-      {/* Celebration Poster Fullscreen Modal */}
-      {selectedPosterModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xs p-4 animate-fade-in">
-          <div className="relative w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-800">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 p-4 bg-slate-900 text-white">
-              <div className="flex items-center gap-2.5">
-                <Sparkles className="h-5 w-5 text-amber-400" />
-                <div>
-                  <h3 className="text-sm font-bold">
+      {/* Celebration Poster Fullscreen Modal (Rendered in document.body via createPortal) */}
+      {selectedPosterModal && typeof document !== 'undefined' && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Celebration Poster Preview"
+          onClick={() => setSelectedPosterModal(null)}
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-800"
+          >
+            {/* Modal Header with Prominent Top-Right X Close Button */}
+            <div className="flex items-center justify-between border-b border-slate-800 p-4 bg-slate-900 text-white">
+              <div className="flex items-center gap-2.5 min-w-0 pr-2">
+                <Sparkles className="h-5 w-5 text-amber-400 shrink-0" />
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold truncate">
                     {selectedPosterModal.employeeName} • {selectedPosterModal.badge}
                   </h3>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-slate-400 truncate">
                     {selectedPosterModal.role} • {selectedPosterModal.department}
                   </p>
                 </div>
               </div>
 
               <button
+                type="button"
                 onClick={() => setSelectedPosterModal(null)}
-                className="h-8 w-8 rounded-xl border border-slate-700 bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 flex items-center justify-center transition active:scale-95"
+                className="h-9 w-9 shrink-0 rounded-xl border border-slate-600 bg-slate-800 text-white hover:bg-slate-700 flex items-center justify-center transition active:scale-95"
                 title="Close"
+                aria-label="Close modal"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
               </button>
             </div>
 
             {/* Poster Canvas / Image Display */}
-            <div className="p-2 sm:p-4 bg-slate-950 flex items-center justify-center overflow-y-auto max-h-[70vh]">
+            <div className="p-2 sm:p-4 bg-slate-950 flex items-center justify-center overflow-y-auto max-h-[65vh]">
               <img
                 src={selectedPosterModal.posterUrl}
                 alt={`${selectedPosterModal.employeeName} Celebration Poster`}
-                className="max-w-full h-auto max-h-[65vh] object-contain rounded-lg shadow-xl"
+                className="max-w-full h-auto max-h-[60vh] object-contain rounded-lg shadow-xl"
               />
             </div>
 
@@ -985,10 +996,11 @@ export function Home() {
               </span>
               <div className="flex items-center gap-2 shrink-0">
                 <button
+                  type="button"
                   onClick={() => {
                     const link = document.createElement('a');
                     link.href = selectedPosterModal.posterUrl;
-                    link.download = `${selectedPosterModal.employeeName.replace(/\s+/g, '_')}_Celebration_Poster.png`;
+                    link.download = `${(selectedPosterModal.employeeName || 'Employee').replace(/\s+/g, '_')}_Celebration_Poster.png`;
                     link.click();
                   }}
                   className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs shadow-xs transition active:scale-95 flex items-center gap-1.5"
@@ -997,6 +1009,7 @@ export function Home() {
                   <span>Download Poster</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => setSelectedPosterModal(null)}
                   className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs transition active:scale-95"
                 >
@@ -1005,7 +1018,8 @@ export function Home() {
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* All Historical Celebrations Modal */}
