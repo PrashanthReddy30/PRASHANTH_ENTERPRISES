@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Layout from './components/layout/Layout';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -56,21 +56,60 @@ function RootRouteRedirect() {
 
 function AppRoutes() {
   const { isInitializing, initStage, initProgress, initError, retryInitialization, resetToSafeSession } = useAuth();
+  const [showOverlay, setShowOverlay] = useState(true);
+  const [isExitingOverlay, setIsExitingOverlay] = useState(false);
+  const [appReadyToMount, setAppReadyToMount] = useState(false);
 
-  if (isInitializing || initError) {
-    return (
-      <PELoadingScreen
-        statusText={initStage}
-        progress={initProgress}
-        error={initError}
-        onRetry={retryInitialization}
-        onReturnToLogin={resetToSafeSession}
-      />
-    );
-  }
+  useEffect(() => {
+    if (initError) {
+      setShowOverlay(true);
+      setIsExitingOverlay(false);
+      setAppReadyToMount(false);
+      return;
+    }
+
+    if (isInitializing) {
+      setShowOverlay(true);
+      setIsExitingOverlay(false);
+      setAppReadyToMount(false);
+      return;
+    }
+
+    // Initialization & 5s 100% progress are both complete:
+    // 1. Mount authorized app underneath while PE 100% state holds briefly (160ms)
+    // 2. Fade out PE overlay (400ms) as Home/Dashboard fades in with 10px upward glide (500ms)
+    // 3. Unmount overlay cleanly
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    setAppReadyToMount(true);
+
+    if (reducedMotion) {
+      setIsExitingOverlay(true);
+      setShowOverlay(false);
+      return;
+    }
+
+    const holdTimer = setTimeout(() => {
+      setIsExitingOverlay(true);
+    }, 160);
+
+    const unmountTimer = setTimeout(() => {
+      setShowOverlay(false);
+    }, 580);
+
+    return () => {
+      clearTimeout(holdTimer);
+      clearTimeout(unmountTimer);
+    };
+  }, [isInitializing, initError]);
 
   return (
-    <BrowserRouter>
+    <>
+      {appReadyToMount && !initError && (
+        <div className={isExitingOverlay ? 'pe-home-enter' : 'opacity-0 pointer-events-none'}>
+          <BrowserRouter>
         <Routes>
           {/* Public / Standalone Candidate Self-Service Onboarding Portal */}
           <Route path="onboarding/:token" element={<EmployeeOnboardingPortal />} />
@@ -142,7 +181,21 @@ function AppRoutes() {
             <Route path="*" element={<Navigate to="/home" replace />} />
           </Route>
         </Routes>
-      </BrowserRouter>
+          </BrowserRouter>
+        </div>
+      )}
+
+      {showOverlay && (
+        <PELoadingScreen
+          statusText={isExitingOverlay ? 'Workspace ready' : initStage}
+          progress={isInitializing ? initProgress : 100}
+          isExiting={isExitingOverlay}
+          error={initError}
+          onRetry={retryInitialization}
+          onReturnToLogin={resetToSafeSession}
+        />
+      )}
+    </>
   );
 }
 

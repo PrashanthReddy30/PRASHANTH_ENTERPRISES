@@ -11,6 +11,7 @@ import React from 'react';
 export function PELoadingScreen({
   statusText = 'Preparing your workspace...',
   progress = 0,
+  isExiting = false,
   error = null,
   onRetry = null,
   onReturnToLogin = null,
@@ -20,9 +21,14 @@ export function PELoadingScreen({
     <div
       role="status"
       aria-live="polite"
-      aria-busy={!error}
-      className="min-h-dvh w-full flex items-center justify-center px-6 py-10 select-none"
-      style={{ backgroundColor: '#0B141E' }}
+      aria-busy={!error && !isExiting}
+      className={`fixed inset-0 z-[100] min-h-dvh w-full flex items-center justify-center px-6 py-10 select-none ${
+        isExiting ? 'pointer-events-none opacity-0' : 'opacity-100'
+      }`}
+      style={{
+        backgroundColor: '#0B141E',
+        transition: 'opacity 400ms cubic-bezier(0.22, 1, 0.36, 1)',
+      }}
     >
       <div
         className="w-full max-w-sm rounded-2xl border px-7 py-9 sm:px-9 sm:py-10 text-center shadow-2xl pe-logo-reveal"
