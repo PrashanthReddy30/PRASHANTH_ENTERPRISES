@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   CheckCircle2, 
   Users, 
@@ -188,6 +189,18 @@ export function Home() {
   const [showHolidayModal, setShowHolidayModal] = useState(false);
   const [selectedPosterModal, setSelectedPosterModal] = useState(null);
   const [showAllCelebrationsModal, setShowAllCelebrationsModal] = useState(false);
+
+  // Close Celebration Poster modal on Escape key
+  useEffect(() => {
+    if (!selectedPosterModal) return;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        setSelectedPosterModal(null);
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [selectedPosterModal]);
 
   // Sync celebrations when store updates
   React.useEffect(() => {
