@@ -10,10 +10,12 @@ import React from 'react';
  */
 export function PELoadingScreen({
   statusText = 'Preparing your workspace...',
+  progress = 0,
   error = null,
   onRetry = null,
   onReturnToLogin = null,
 }) {
+  const clampedProgress = Math.max(0, Math.min(100, Math.round(progress)));
   return (
     <div
       role="status"
@@ -84,26 +86,34 @@ export function PELoadingScreen({
 
         {!error ? (
           <>
-            {/* Smooth Indeterminate Progress Indicator */}
+            {/* Smooth Determinate Progress Indicator (0% -> 100%) */}
             <div
-              className="mt-7 h-1 w-full overflow-hidden rounded-full border"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={clampedProgress}
+              className="mt-7 h-1.5 w-full overflow-hidden rounded-full border"
               style={{
                 backgroundColor: '#0B141E',
                 borderColor: '#263C54',
               }}
             >
               <div
-                className="h-full w-2/5 rounded-full pe-progress-sweep"
+                className="h-full rounded-full transition-[width] duration-75 ease-linear"
                 style={{
-                  background: 'linear-gradient(90deg, transparent 0%, #CBD5E1 45%, #A78BFA 85%, transparent 100%)',
+                  width: `${clampedProgress}%`,
+                  background: 'linear-gradient(90deg, #94A3B8 0%, #E2E8F0 65%, #A78BFA 100%)',
                 }}
               />
             </div>
 
-            {/* Real Initialization Status Text */}
-            <p className="mt-4 text-xs font-medium text-slate-300 tracking-wide">
-              {statusText || 'Preparing your workspace...'}
-            </p>
+            {/* Real Initialization Status Text & Live Percentage */}
+            <div className="mt-3.5 flex items-center justify-between gap-2 text-xs font-medium text-slate-300 tracking-wide">
+              <span className="truncate">{statusText || 'Preparing your workspace...'}</span>
+              <span className="font-mono text-[11px] font-semibold text-slate-200 tabular-nums shrink-0">
+                {clampedProgress}%
+              </span>
+            </div>
           </>
         ) : (
           /* Sanitized Error State */
