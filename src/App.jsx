@@ -60,6 +60,17 @@ function AppRoutes() {
   const [isExitingOverlay, setIsExitingOverlay] = useState(false);
   const [appReadyToMount, setAppReadyToMount] = useState(false);
 
+  // Hand off seamlessly from the HTML-level preloader to React's PELoadingScreen
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.__PE_REACT_MOUNTED__ = true;
+      const htmlPreloader = document.getElementById('pe-html-preloader');
+      if (htmlPreloader && htmlPreloader.parentNode) {
+        htmlPreloader.parentNode.removeChild(htmlPreloader);
+      }
+    }
+  }, []);
+
   useEffect(() => {
     if (initError) {
       setShowOverlay(true);

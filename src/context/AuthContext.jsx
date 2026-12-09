@@ -147,14 +147,19 @@ export function AuthProvider({ children }) {
     let active = true;
     let rafId = null;
     const MIN_DURATION_MS = 5000;
-    const startTime = performance.now();
+    const bootTime =
+      initAttempt === 0 &&
+      typeof window !== 'undefined' &&
+      typeof window.__PE_BOOT_TIME__ === 'number'
+        ? window.__PE_BOOT_TIME__
+        : performance.now();
 
     setMinDurationComplete(false);
-    setInitProgress(0);
+    setInitProgress(Math.min(100, ((performance.now() - bootTime) / MIN_DURATION_MS) * 100));
 
     const tick = (now) => {
       if (!active) return;
-      const elapsed = now - startTime;
+      const elapsed = now - bootTime;
       const pct = Math.min(100, (elapsed / MIN_DURATION_MS) * 100);
       setInitProgress(pct);
 
