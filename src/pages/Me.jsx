@@ -57,6 +57,7 @@ import {
 import { currentUser } from '../data/mockData';
 import { useAuth } from '../context/AuthContext';
 import { getVerifiedEmployeeLedger } from '../services/leaveCalculationService.js';
+import { RequestLeaveDrawer } from '../components/leave/RequestLeaveDrawer';
 
 export const MONTH_NAMES = [
   { short: 'JAN', full: 'January' },
@@ -74,8 +75,9 @@ export const MONTH_NAMES = [
 ];
 
 export function Me() {
-  const { currentUser: authUser, storeData, hrmStore } = useAuth();
+  const { currentUser: authUser, storeData, rawStoreData, hrmStore } = useAuth();
   const activeUser = authUser || currentUser;
+  const [leaveToast, setLeaveToast] = useState(null);
 
   const location = useLocation();
 
@@ -538,42 +540,43 @@ export function Me() {
     return req.approverName || req.approvedBy || req.reviewedBy || employee.managerName || 'Reporting Manager';
   };
 
-  // Handle Leave Application
-  const handleApplyLeave = (e) => {
-    e.preventDefault();
-    try {
-      let code = 'CL';
-      if (leaveType.includes('Sick')) code = 'SL';
-      if (leaveType.includes('Privilege')) code = 'PL';
-      if (leaveType.includes('Compensatory')) code = 'COMP';
+  // Handle Leave Application (from RequestLeaveDrawer)
+  const handleApplyLeave = async ({ leaveType: selectedLeaveType, fromDate, toDate, totalDays, reason, notifiedEmployees }) => {
+    let code = 'CL';
+    if (selectedLeaveType.includes('Sick')) code = 'SL';
+    if (selectedLeaveType.includes('Privilege')) code = 'PL';
+    if (selectedLeaveType.includes('Compensatory')) code = 'COMP';
 
-      const leavePayload = {
-        employeeId: employee.id || activeUser.id || 'PE001',
-        employeeName: employee.name || activeUser.name || 'Employee',
-        department: employee.department || activeUser.department || 'General',
-        branch: employee.branch || activeUser.branch || 'Hyderabad',
-        branchId: employee.branchId || activeUser.branchId || 'HYD',
-        leaveType: leaveType,
-        leaveTypeCode: code,
-        fromDate: leaveFromDate,
-        toDate: leaveToDate,
-        totalDays: parseFloat(leaveDays) || 1,
-        reason: leaveReason || 'Personal Work'
-      };
+    const leavePayload = {
+      employeeId: employee.id || activeUser.id || 'PE001',
+      employeeName: employee.name || activeUser.name || 'Employee',
+      department: employee.department || activeUser.department || 'General',
+      branch: employee.branch || activeUser.branch || 'Hyderabad',
+      branchId: employee.branchId || activeUser.branchId || 'HYD',
+      leaveType: selectedLeaveType,
+      leaveTypeCode: code,
+      fromDate,
+      toDate,
+      totalDays: parseFloat(totalDays) || 1,
+      reason: reason || 'Personal Work',
+      notifiedEmployees: notifiedEmployees || [],
+    };
 
-      if (hrmStore?.submitLeaveRequest) {
-        hrmStore.submitLeaveRequest(leavePayload);
-      } else if (hrmStore?.createLeaveRequest) {
-        hrmStore.createLeaveRequest(leavePayload, activeUser.id, activeUser.name);
-      } else {
-        throw new Error('Leave submission service is unavailable.');
-      }
-
-      alert(`Leave application successfully submitted for ${leaveDays} day(s) of ${leaveType}. Sent to reporting manager for approval.`);
-      setShowLeaveModal(false);
-    } catch (err) {
-      alert(`Leave Application Failed: ${err.message}`);
+    if (hrmStore?.submitLeaveRequest) {
+      hrmStore.submitLeaveRequest(leavePayload);
+    } else if (hrmStore?.createLeaveRequest) {
+      hrmStore.createLeaveRequest(leavePayload, activeUser.id, activeUser.name);
+    } else {
+      throw new Error('Leave submission service is unavailable.');
     }
+
+    if (typeof hrmStore?.awaitLastWrite === 'function') {
+      await hrmStore.awaitLastWrite();
+    }
+
+    setShowLeaveModal(false);
+    setLeaveToast(`Leave request submitted for ${totalDays} day(s) of ${selectedLeaveType} and saved to Firestore.`);
+    setTimeout(() => setLeaveToast(null), 4000);
   };
 
   // Handle Contact Update
@@ -2248,91 +2251,20 @@ export function Me() {
         </div>
       )}
 
-      {/* Modal: Apply Leave */}
-      {showLeaveModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl animate-scale-up">
-            <div className="flex items-center justify-between border-b pb-3">
-              <h3 className="text-sm font-bold text-slate-900">Apply Leave</h3>
-              <button onClick={() => setShowLeaveModal(false)} className="text-slate-400 hover:text-slate-700">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <form onSubmit={handleApplyLeave} className="mt-4 space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Select Leave Type</label>
-                <select 
-                  value={leaveType}
-                  onChange={(e) => setLeaveType(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 p-2 text-xs font-medium text-slate-800 outline-none focus:border-brand-500"
-                >
-                  <option value="Casual Leave (CL)">Casual Leave (CL) - {employeeLedger?.CL?.available ?? 4.5} days available</option>
-                  <option value="Sick Leave (SL)">Sick Leave (SL) - {employeeLedger?.SL?.available ?? 6.0} days available</option>
-                  <option value="Privilege Leave (PL)">Privilege Leave (PL) - {employeeLedger?.PL?.available ?? 14.5} days available</option>
-                  <option value="Compensatory Off">Compensatory Off - {employeeLedger?.COMP?.available ?? 2.0} days available</option>
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">From Date *</label>
-                  <input
-                    type="date"
-                    required
-                    value={leaveFromDate}
-                    onChange={(e) => setLeaveFromDate(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 p-2 text-xs font-medium outline-none focus:border-brand-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">To Date *</label>
-                  <input
-                    type="date"
-                    required
-                    value={leaveToDate}
-                    onChange={(e) => setLeaveToDate(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 p-2 text-xs font-medium outline-none focus:border-brand-500"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Total Leave Days</label>
-                <input
-                  type="number"
-                  min="0.5"
-                  step="0.5"
-                  value={leaveDays}
-                  onChange={(e) => setLeaveDays(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 p-2 text-xs font-medium outline-none focus:border-brand-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Reason for Leave *</label>
-                <textarea
-                  required
-                  rows="2"
-                  value={leaveReason}
-                  onChange={(e) => setLeaveReason(e.target.value)}
-                  placeholder="e.g. Personal Work / Family commitment"
-                  className="w-full rounded-xl border border-slate-300 p-2 text-xs font-medium outline-none focus:border-brand-500"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowLeaveModal(false)}
-                  className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700 shadow-sm"
-                >
-                  Submit to HR & Manager
-                </button>
-              </div>
-            </form>
-          </div>
+      {/* Right-Side Slide-Over Drawer: Request Leave */}
+      <RequestLeaveDrawer
+        isOpen={showLeaveModal}
+        onClose={() => setShowLeaveModal(false)}
+        employee={employee}
+        employeeLedger={employeeLedger}
+        allEmployees={rawStoreData?.employees || storeData?.employees || []}
+        onSubmitLeave={handleApplyLeave}
+      />
+
+      {leaveToast && (
+        <div className="fixed bottom-5 right-5 z-[9999] flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-600 px-4 py-3 text-xs font-semibold text-white shadow-xl animate-fade-in">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{leaveToast}</span>
         </div>
       )}
 

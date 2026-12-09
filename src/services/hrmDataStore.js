@@ -2361,6 +2361,7 @@ export class HrmDataEngine {
       toDate,
       totalDays: Number(totalDays),
       reason,
+      notifiedEmployees: Array.isArray(notifiedEmployees) ? notifiedEmployees : [],
       status: 'Pending',
       appliedAt: new Date().toISOString(),
       approverId: null,
