@@ -1,5 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+
+const CELEBRATION_EMOJI_GROUPS = [
+  { label: 'Celebrations', emojis: ['🎉', '🎊', '🎂', '🥳', '🎈', '🎁', '🍰', '💐'] },
+  { label: 'Appreciation', emojis: ['👏', '🙌', '🌟', '✨', '🔥', '🏆', '🚀', '💯'] },
+  { label: 'Warmth & Smiles', emojis: ['❤️', '💙', '😊', '😄', '🤩', '👍', '🤝', '🙏'] },
+];
 import { 
   CheckCircle2, 
   Users, 
@@ -189,6 +195,58 @@ export function Home() {
   const [showHolidayModal, setShowHolidayModal] = useState(false);
   const [selectedPosterModal, setSelectedPosterModal] = useState(null);
   const [showAllCelebrationsModal, setShowAllCelebrationsModal] = useState(false);
+  const [openEmojiPostId, setOpenEmojiPostId] = useState(null);
+  const [emojiAnchorRect, setEmojiAnchorRect] = useState(null);
+  const wishInputRefs = useRef({});
+  const emojiPopoverRef = useRef(null);
+
+  // Close Emoji Picker Popover on outside click or Escape key
+  useEffect(() => {
+    if (!openEmojiPostId) return;
+    const handleOutside = (e) => {
+      if (emojiPopoverRef.current && emojiPopoverRef.current.contains(e.target)) return;
+      if (e.target.closest && e.target.closest(`[data-emoji-trigger="${openEmojiPostId}"]`)) return;
+      setOpenEmojiPostId(null);
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setOpenEmojiPostId(null);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [openEmojiPostId]);
+
+  const handleToggleEmojiPicker = (postId, e) => {
+    e.stopPropagation();
+    if (openEmojiPostId === postId) {
+      setOpenEmojiPostId(null);
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    setEmojiAnchorRect({
+      top: rect.top,
+      bottom: rect.bottom,
+      right: rect.right,
+      left: rect.left,
+    });
+    setOpenEmojiPostId(postId);
+  };
+
+  const handleInsertEmoji = (postId, emoji) => {
+    setActiveWishInput((prev) => ({
+      ...prev,
+      [postId]: `${prev[postId] || ''}${emoji}`,
+    }));
+    const inputEl = wishInputRefs.current[postId];
+    if (inputEl) {
+      inputEl.focus({ preventScroll: true });
+    }
+  };
 
   // Close Celebration Poster modal on Escape key
   useEffect(() => {
@@ -341,8 +399,11 @@ export function Home() {
       // Local state already updated
     }
 
-    // Clear input
+    // Clear input & close emoji picker
     setActiveWishInput(prev => ({ ...prev, [celebrationId]: '' }));
+    if (openEmojiPostId === celebrationId) {
+      setOpenEmojiPostId(null);
+    }
 
     // Show celebratory feedback
     setWishSentNotification(celebrationId);
@@ -755,6 +816,9 @@ export function Home() {
                       <div className="mt-3 flex items-center gap-2">
                         <div className="relative flex-1">
                           <input
+                            ref={(el) => {
+                              if (el) wishInputRefs.current[item.id] = el;
+                            }}
                             type="text"
                             placeholder={`Type a personal greeting wish for ${item.employeeName.split(' ')[0]}...`}
                             value={activeWishInput[item.id] || ''}
@@ -764,7 +828,21 @@ export function Home() {
                             }}
                             className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-3.5 pr-10 text-xs font-medium text-slate-800 placeholder:text-slate-400 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 transition"
                           />
-                          <Smile className="absolute right-3 top-2.5 h-4 w-4 text-slate-400 pointer-events-none" />
+                          <button
+                            type="button"
+                            data-emoji-trigger={item.id}
+                            onClick={(e) => handleToggleEmojiPicker(item.id, e)}
+                            aria-label="Insert emoji"
+                            aria-expanded={openEmojiPostId === item.id}
+                            title="Add celebration emoji"
+                            className={`absolute right-2 top-1.5 rounded-lg p-1 transition ${
+                              openEmojiPostId === item.id
+                                ? 'bg-brand-50 text-brand-600'
+                                : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600'
+                            }`}
+                          >
+                            <Smile className="h-4 w-4" />
+                          </button>
                         </div>
                         <button
                           onClick={() => handleSendWish(item.id)}
@@ -1096,6 +1174,57 @@ export function Home() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Floating Emoji Picker Popover (Portaled to document.body to prevent clipping) */}
+      {openEmojiPostId && emojiAnchorRect && typeof document !== 'undefined' && createPortal(
+        <div
+          ref={emojiPopoverRef}
+          role="dialog"
+          aria-label="Emoji Picker"
+          style={{
+            position: 'fixed',
+            top: emojiAnchorRect.top > 260 ? `${emojiAnchorRect.top - 8}px` : `${emojiAnchorRect.bottom + 8}px`,
+            left: `${Math.max(12, Math.min(window.innerWidth - 284, emojiAnchorRect.right - 272))}px`,
+            transform: emojiAnchorRect.top > 260 ? 'translateY(-100%)' : 'none',
+          }}
+          className="z-[9999] w-[272px] rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl ring-1 ring-black/5 animate-fade-in"
+        >
+          <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-2">
+            <span className="text-[11px] font-bold text-slate-700">Add Celebration Emoji</span>
+            <button
+              type="button"
+              onClick={() => setOpenEmojiPostId(null)}
+              className="rounded-md p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              aria-label="Close emoji picker"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="space-y-2.5 max-h-52 overflow-y-auto">
+            {CELEBRATION_EMOJI_GROUPS.map((group) => (
+              <div key={group.label}>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                  {group.label}
+                </p>
+                <div className="grid grid-cols-8 gap-1">
+                  {group.emojis.map((emoji) => (
+                    <button
+                      key={emoji}
+                      type="button"
+                      onClick={() => handleInsertEmoji(openEmojiPostId, emoji)}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-base hover:bg-brand-50 active:scale-95 transition"
+                      title={emoji}
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   );
