@@ -34,11 +34,113 @@ import {
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
+function normalizeHomeBranch(val) {
+  const s = String(val || '').trim().toLowerCase();
+  if (!s) return '';
+  if (s.includes('hyd') || s.includes('pe-hyd')) return 'hyderabad';
+  if (s.includes('che') || s.includes('maa') || s.includes('pe-che')) return 'chennai';
+  if (s.includes('mum') || s.includes('bom') || s.includes('pe-mum')) return 'mumbai';
+  return s.replace(/\s+hub$/i, '').trim();
+}
+
+function formatHomeBranchLabel(norm) {
+  if (norm === 'hyderabad') return 'Hyderabad';
+  if (norm === 'chennai') return 'Chennai';
+  if (norm === 'mumbai') return 'Mumbai';
+  return norm ? norm.charAt(0).toUpperCase() + norm.slice(1) : 'Hyderabad';
+}
+
+function resolveBranchHrForPost(item, employeesList) {
+  const list = Array.isArray(employeesList) ? employeesList : [];
+  const celebrant = list.find(
+    (e) =>
+      (item.employeeId && (e.id === item.employeeId || e.employeeId === item.employeeId)) ||
+      (item.employeeName && String(e.name || '').trim().toLowerCase() === String(item.employeeName || '').trim().toLowerCase())
+  );
+  const rawBranch = item.branch || celebrant?.branch || celebrant?.workLocation || 'Hyderabad';
+  const branchNorm = normalizeHomeBranch(rawBranch) || 'hyderabad';
+  const branchLabel = formatHomeBranchLabel(branchNorm);
+
+  const branchHr = list.find((e) => {
+    const tier = String(e.roleTier || e.systemRole || '').toLowerCase();
+    const isBranchHr = tier === 'branch hr' || tier === 'branch_hr';
+    if (!isBranchHr) return false;
+    const empBranchNorm = normalizeHomeBranch(e.branch) || normalizeHomeBranch(e.workLocation);
+    return empBranchNorm === branchNorm;
+  });
+
+  if (branchHr) {
+    return {
+      name: branchHr.name || `${branchLabel} HR`,
+      avatar: branchHr.avatar || branchHr.personal?.profilePhoto || '',
+      roleTag: `${branchLabel} HR`,
+    };
+  }
+
+  const centralHr = list.find((e) => {
+    const tier = String(e.roleTier || e.systemRole || '').toLowerCase();
+    return tier === 'central hr' || tier === 'central_hr' || tier === 'hr admin';
+  });
+
+  if (centralHr) {
+    return {
+      name: centralHr.name || 'Central HR',
+      avatar: centralHr.avatar || centralHr.personal?.profilePhoto || '',
+      roleTag: 'Central HR',
+    };
+  }
+
+  return {
+    name: `${branchLabel} HR`,
+    avatar: '',
+    roleTag: 'Branch HR',
+  };
+}
+
+function BranchHrAvatar({ hr, isNewJoinee, isBirthday }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const initials = String(hr?.name || 'HR')
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join('');
+
+  const ringClass = isNewJoinee
+    ? 'ring-blue-400'
+    : isBirthday
+    ? 'ring-pink-400'
+    : 'ring-purple-400';
+
+  return (
+    <div className="relative shrink-0">
+      {hr?.avatar && !imgFailed ? (
+        <img
+          src={hr.avatar}
+          alt={hr.name}
+          onError={() => setImgFailed(true)}
+          className={`h-14 w-14 rounded-2xl object-cover ring-2 ${ringClass} shadow-sm bg-slate-100`}
+        />
+      ) : (
+        <div
+          className={`h-14 w-14 rounded-2xl ring-2 ${ringClass} shadow-sm bg-brand-100 text-brand-700 font-bold text-sm flex items-center justify-center`}
+        >
+          {initials}
+        </div>
+      )}
+      <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-white text-xs shadow-xs border border-slate-200">
+        {isNewJoinee ? '👋' : isBirthday ? '🎂' : '🎖️'}
+      </span>
+    </div>
+  );
+}
+
 export function Home() {
-  const { currentUser: authUser, storeData, hrmStore } = useAuth();
+  const { currentUser: authUser, storeData, rawStoreData, hrmStore } = useAuth();
   const location = useLocation();
   const [accessDeniedMsg, setAccessDeniedMsg] = useState(() => location.state?.accessDenied || null);
   const activeUser = authUser || currentUser;
+  const liveEmployeesList = rawStoreData?.employees || storeData?.employees || [];
 
   // Reactively map celebrations from unified storeData.employeeEngagementPosts
   const storePosts = storeData?.employeeEngagementPosts;
@@ -91,9 +193,11 @@ export function Home() {
       setCelebrations(storePosts.map(p => ({
         id: p.id,
         type: p.type === 'welcome' ? 'new_joinee' : p.type,
+        employeeId: p.employeeId,
         employeeName: p.employeeName,
         role: p.employeeRole,
         department: p.department || 'Prashanth Enterprises',
+        branch: p.branch || p.workLocation || '',
         avatar: p.employeeAvatar,
         date: p.eventDate,
         badge: p.badgeText || (p.type === 'welcome' ? 'New Joiner' : p.type === 'birthday' ? 'Birthday' : 'Anniversary'),
@@ -527,6 +631,7 @@ export function Home() {
                   const isNewJoinee = item.type === 'new_joinee';
                   const isBirthday = item.type === 'birthday';
                   const isAnniversary = item.type === 'anniversary';
+                  const branchHr = resolveBranchHrForPost(item, liveEmployeesList);
 
                   return (
                     <div
@@ -539,31 +644,19 @@ export function Home() {
                           : 'border-purple-200 bg-gradient-to-br from-purple-50/40 via-white to-indigo-50/40'
                       } p-4 sm:p-5 shadow-xs`}
                     >
-                      {/* Top Row: Celebrant Avatar + Info + Badge */}
+                      {/* Top Row: Matched Branch HR Photo & Name + Employee Name & Greeting */}
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                         <div className="flex items-center gap-3.5">
-                          <div className="relative shrink-0">
-                            <img
-                              src={item.avatar}
-                              alt={item.employeeName}
-                              className={`h-14 w-14 rounded-2xl object-cover ring-2 ${
-                                isNewJoinee
-                                  ? 'ring-blue-400'
-                                  : isBirthday
-                                  ? 'ring-pink-400'
-                                  : 'ring-purple-400'
-                              } shadow-sm`}
-                            />
-                            <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-white text-xs shadow-xs border border-slate-200">
-                              {isNewJoinee ? '👋' : isBirthday ? '🎂' : '🎖️'}
-                            </span>
-                          </div>
+                          <BranchHrAvatar hr={branchHr} isNewJoinee={isNewJoinee} isBirthday={isBirthday} />
 
                           <div>
                             <div className="flex items-center gap-2 flex-wrap">
                               <h3 className="text-sm font-bold text-slate-900">
-                                {item.employeeName}
+                                {branchHr.name}
                               </h3>
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                                {branchHr.roleTag}
+                              </span>
                               <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                 isNewJoinee
                                   ? 'bg-blue-100 text-blue-800 border border-blue-200'
@@ -575,8 +668,8 @@ export function Home() {
                               </span>
                             </div>
 
-                            <p className="text-xs text-slate-600 mt-0.5">
-                              {item.role} • <span className="font-medium text-slate-800">{item.department}</span>
+                            <p className="text-xs text-slate-700 mt-0.5 font-semibold">
+                              {item.employeeName} • <span className="font-medium text-slate-600">{item.department}</span>
                             </p>
                             <p className="text-[11px] font-semibold text-brand-700 mt-0.5 flex items-center gap-1">
                               <Sparkles className="h-3 w-3 text-amber-500" />
