@@ -720,77 +720,52 @@ export function Me() {
     activeTab;
 
   return (
-    <div className="space-y-6">
-      {/* Profile Header Bar */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <img
-              src={employee.avatar || employee.personal?.profilePhoto || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'}
-              alt={employee.name}
-              className="h-16 w-16 rounded-2xl object-cover ring-2 ring-brand-100 shadow-xs shrink-0"
-            />
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-lg sm:text-xl font-bold text-slate-900">{employee.name}</h1>
-                <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-[10px] font-bold text-brand-700 border border-brand-200">
-                  {employee.role}
-                </span>
-                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">
-                  {employee.status || 'Active'}
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 mt-1 flex items-center gap-2 flex-wrap">
-                <span>Emp ID: <strong className="font-mono text-slate-800">{employee.employeeId || employee.id}</strong></span>
-                <span>•</span>
-                <span>Biometric ID: <strong className="font-mono text-emerald-700">{employee.biometricId || ('MTX-' + employee.id)}</strong></span>
-                <span>•</span>
-                <span>Regional Hub: <strong className="text-slate-800">{employee.branch}</strong> (PE-{employee.branchId})</span>
-              </p>
-            </div>
+    <div className="space-y-4">
+      {/* Compact Single-Row Top Bar: Tabs (Left) + Quick Action Buttons (Right) */}
+      <div className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 shadow-xs">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          {/* Left: ME Navigation Tabs */}
+          <div className="flex items-center gap-1 overflow-x-auto">
+            {TABS.map((tab) => {
+              const Icon = tab.icon;
+              const active = resolvedTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2 text-xs font-bold transition ${
+                    active
+                      ? 'border-brand-600 text-brand-600 bg-brand-50/40 rounded-t-lg'
+                      : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-50 rounded-lg'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
           </div>
 
-          <div className="flex items-center gap-2 self-start sm:self-auto">
+          {/* Right: Apply Leave & Regularize Punch */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               onClick={() => {
                 setActiveTab('leave');
                 setShowLeaveModal(true);
               }}
-              className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-xs"
+              className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-2xs transition"
             >
               <Calendar className="h-3.5 w-3.5 text-brand-600" />
               <span>Apply Leave</span>
             </button>
             <button
               onClick={() => setShowRegularizeModal(true)}
-              className="flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-brand-700 shadow-xs transition"
+              className="flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-brand-700 shadow-2xs transition"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
               <span>Regularize Punch</span>
             </button>
           </div>
-        </div>
-
-        {/* 7 Clean Top-Level Tabs for ME */}
-        <div className="mt-6 flex border-b border-slate-200 gap-1 overflow-x-auto">
-          {TABS.map((tab) => {
-            const Icon = tab.icon;
-            const active = resolvedTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-xs font-bold transition ${
-                  active
-                    ? 'border-brand-600 text-brand-600 bg-brand-50/40 rounded-t-lg'
-                    : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-50'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
         </div>
       </div>
 
