@@ -56,6 +56,7 @@ import {
 } from 'lucide-react';
 import { currentUser } from '../data/mockData';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { getVerifiedEmployeeLedger } from '../services/leaveCalculationService.js';
 import { RequestLeaveDrawer } from '../components/leave/RequestLeaveDrawer';
 import { AttendanceRegularizationDrawer } from '../components/attendance/AttendanceRegularizationDrawer';
@@ -80,8 +81,8 @@ export const MONTH_NAMES = [
 
 export function Me() {
   const { currentUser: authUser, storeData, rawStoreData, hrmStore } = useAuth();
+  const { showToast } = useToast();
   const activeUser = authUser || currentUser;
-  const [leaveToast, setLeaveToast] = useState(null);
 
   const location = useLocation();
 
@@ -377,8 +378,11 @@ export function Me() {
 
     setShowRegularizeModal(false);
     setRegReason('');
-    setLeaveToast(`Regularization request submitted for ${dateStr} (${typeStr} at ${timeStr}) and saved to Firestore.`);
-    setTimeout(() => setLeaveToast(null), 4000);
+    showToast({
+      type: 'success',
+      title: 'Attendance regularization successfully applied',
+      subtitle: `For ${dateStr} (${typeStr} at ${timeStr}).`,
+    });
   };
 
   const attendanceLog = [
@@ -603,8 +607,11 @@ export function Me() {
     }
 
     setShowLeaveModal(false);
-    setLeaveToast(`Leave request submitted for ${totalDays} day(s) of ${selectedLeaveType} and saved to Firestore.`);
-    setTimeout(() => setLeaveToast(null), 4000);
+    showToast({
+      type: 'success',
+      title: 'Leave successfully applied',
+      subtitle: 'Sent to Reporting Manager & HR for approval.',
+    });
   };
 
   // Handle Contact Update
@@ -799,10 +806,7 @@ export function Me() {
             employee={employee}
             allEmployees={rawStoreData?.employees || storeData?.employees || []}
             attendanceRecords={storeData?.attendance || []}
-            onToast={(msg) => {
-              setLeaveToast(msg);
-              setTimeout(() => setLeaveToast(null), 4000);
-            }}
+            onToast={(payload) => showToast(payload)}
           />
 
           {/* Main Clean White Card matching Leave tab */}
@@ -2274,13 +2278,6 @@ export function Me() {
         allEmployees={rawStoreData?.employees || storeData?.employees || []}
         onSubmitLeave={handleApplyLeave}
       />
-
-      {leaveToast && (
-        <div className="fixed bottom-5 right-5 z-[9999] flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-600 px-4 py-3 text-xs font-semibold text-white shadow-xl animate-fade-in">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{leaveToast}</span>
-        </div>
-      )}
 
       {/* Right-Side Slide-Over Drawer: Attendance Regularization */}
       <AttendanceRegularizationDrawer
