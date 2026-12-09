@@ -2308,11 +2308,12 @@ export class HrmDataEngine {
       fromDate: params.fromDate || params.startDate,
       toDate: params.toDate || params.endDate,
       totalDays: params.totalDays || params.days || 1,
-      reason: params.reason || 'Personal Work'
+      reason: params.reason || 'Personal Work',
+      notifiedEmployees: params.notifiedEmployees || []
     });
   }
 
-  submitLeaveRequest({ employeeId, employeeName, department, branch, branchId, leaveType, leaveTypeCode, fromDate, toDate, totalDays, reason }) {
+  submitLeaveRequest({ employeeId, employeeName, department, branch, branchId, leaveType, leaveTypeCode, fromDate, toDate, totalDays, reason, notifiedEmployees = [] }) {
     // 1. Validation
     const emp = this.data.employees.find(e => e.id === employeeId || e.employeeId === employeeId) || this.data.employees[0];
     if (!emp || emp.status !== 'Active') {
