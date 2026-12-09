@@ -59,6 +59,7 @@ import { useAuth } from '../context/AuthContext';
 import { getVerifiedEmployeeLedger } from '../services/leaveCalculationService.js';
 import { RequestLeaveDrawer } from '../components/leave/RequestLeaveDrawer';
 import { AttendanceRegularizationDrawer } from '../components/attendance/AttendanceRegularizationDrawer';
+import { AttendanceOverviewCards } from '../components/attendance/AttendanceOverviewCards';
 import { db, isFirebaseConfigured } from '../services/firebaseConfig';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 
@@ -818,6 +819,17 @@ export function Me() {
       {/* ============================================================== */}
       {activeTab === 'attendance' && (
         <div className="space-y-4 animate-fade-in">
+          {/* 3-Card Attendance Overview Dashboard */}
+          <AttendanceOverviewCards
+            employee={employee}
+            allEmployees={rawStoreData?.employees || storeData?.employees || []}
+            attendanceRecords={storeData?.attendance || []}
+            onToast={(msg) => {
+              setLeaveToast(msg);
+              setTimeout(() => setLeaveToast(null), 4000);
+            }}
+          />
+
           {/* Main Clean White Card matching Leave tab */}
           <div className="rounded-2xl bg-white border border-slate-200 overflow-hidden shadow-xs text-slate-800">
             {/* 1. Header: Logs & Requests & 24h toggle */}
