@@ -910,7 +910,7 @@ export function Home() {
                   return (
                     <div
                       key={item.id}
-                      className={`relative overflow-hidden rounded-2xl border transition-all ${
+                      className={`relative rounded-2xl border transition-all ${
                         isNewJoinee
                           ? 'border-blue-200 bg-gradient-to-br from-blue-50/40 via-white to-slate-50/60'
                           : isBirthday
@@ -992,120 +992,215 @@ export function Home() {
                         </div>
                       )}
 
-                      {/* Quick Wish Buttons (One-tap wishes) */}
-                      <div className="mt-4 pt-3 border-t border-slate-100">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
-                          Quick One-Tap Wishes:
-                        </p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {item.quickWishes.map((preset, pIdx) => (
-                            <button
-                              key={pIdx}
-                              onClick={() => handleSendWish(item.id, preset)}
-                              className="rounded-full bg-white hover:bg-slate-50 border border-slate-200 hover:border-brand-300 px-3 py-1 text-xs font-medium text-slate-700 hover:text-brand-700 shadow-2xs transition active:scale-95"
-                            >
-                              {preset}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
+                      {/* Social Action Bar Row */}
+                      {(() => {
+                        const postId = item.postId || getDeterministicPostId(item);
+                        const reactionsMap = postReactionsByPost[postId] || {};
+                        const reactionEntries = Object.values(reactionsMap);
+                        const reactionCount = reactionEntries.length;
+                        const userReaction = reactionsMap[activeUser?.id] || null;
+                        const displayEmoji = userReaction || reactionEntries[0] || '👍';
+                        const commentCount = (item.wishes || []).length;
+                        const isCommentBoxOpen = Boolean(openCommentBoxes[item.id]);
+                        const isCommentsExpanded = Boolean(expandedCommentsPosts[item.id]);
 
-                      {/* Custom Wish Input Field */}
-                      <div className="mt-3 flex items-center gap-2">
-                        <div className="relative flex-1">
-                          <input
-                            ref={(el) => {
-                              if (el) wishInputRefs.current[item.id] = el;
-                            }}
-                            type="text"
-                            placeholder={`Type a personal greeting wish for ${item.employeeName.split(' ')[0]}...`}
-                            value={activeWishInput[item.id] || ''}
-                            onChange={(e) => setActiveWishInput({ ...activeWishInput, [item.id]: e.target.value })}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') handleSendWish(item.id);
-                            }}
-                            className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-3.5 pr-10 text-xs font-medium text-slate-800 placeholder:text-slate-400 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 transition"
-                          />
-                          <button
-                            type="button"
-                            data-emoji-trigger={item.id}
-                            onClick={(e) => handleToggleEmojiPicker(item.id, e)}
-                            aria-label="Insert emoji"
-                            aria-expanded={openEmojiPostId === item.id}
-                            title="Add celebration emoji"
-                            className={`absolute right-2 top-1.5 rounded-lg p-1 transition ${
-                              openEmojiPostId === item.id
-                                ? 'bg-brand-50 text-brand-600'
-                                : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600'
-                            }`}
-                          >
-                            <Smile className="h-4 w-4" />
-                          </button>
-                        </div>
-                        <button
-                          onClick={() => handleSendWish(item.id)}
-                          className="flex items-center justify-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 px-4 py-2 text-xs font-bold text-white shadow-xs transition active:scale-95 shrink-0"
-                        >
-                          <Send className="h-3.5 w-3.5" />
-                          <span className="hidden sm:inline">Send Wish</span>
-                        </button>
-                      </div>
-
-                      {/* Wish Sent Alert Toast */}
-                      {wishSentNotification === item.id && (
-                        <div className="mt-2.5 flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 p-2 text-xs font-semibold text-emerald-800 animate-fade-in">
-                          <Sparkles className="h-4 w-4 text-emerald-600" />
-                          <span>Your wish has been posted to {item.employeeName}! 🎉</span>
-                        </div>
-                      )}
-
-                      {/* Existing Wishes Feed from Colleagues */}
-                      {item.wishes && item.wishes.length > 0 && (
-                        <div className="mt-3.5 pt-3 border-t border-slate-100">
-                          <div className="flex items-center justify-between mb-2">
-                            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
-                              <MessageSquare className="h-3 w-3" />
-                              <span>Wishes from Colleagues ({item.wishes.length})</span>
-                            </span>
-                          </div>
-
-                          <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                            {item.wishes.map((w) => (
-                              <div
-                                key={w.id}
-                                className="flex items-start justify-between gap-2.5 rounded-xl bg-white/90 border border-slate-100 p-2.5 text-xs shadow-2xs"
-                              >
-                                <div className="flex items-start gap-2.5">
-                                  <img
-                                    src={w.avatar}
-                                    alt={w.from}
-                                    className="h-7 w-7 rounded-full object-cover ring-1 ring-slate-200 shrink-0 mt-0.5"
-                                  />
-                                  <div>
-                                    <div className="flex items-center gap-1.5 flex-wrap">
-                                      <span className="font-bold text-slate-900">{w.from}</span>
-                                      <span className="text-[10px] text-slate-400">({w.role})</span>
-                                      <span className="text-[10px] text-slate-400">• {w.time}</span>
+                        return (
+                          <div className="mt-4 pt-3 border-t border-slate-100 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              {/* Left: Like (with Hover 6-Emoji Reaction Bar) + Comment */}
+                              <div className="flex items-center gap-1.5 sm:gap-2">
+                                <div
+                                  className="relative"
+                                  onMouseEnter={() => {
+                                    if (likeHoverTimeoutRef.current) clearTimeout(likeHoverTimeoutRef.current);
+                                    setHoveredLikePostId(item.id);
+                                  }}
+                                  onMouseLeave={() => {
+                                    likeHoverTimeoutRef.current = setTimeout(() => {
+                                      setHoveredLikePostId((prev) => (prev === item.id ? null : prev));
+                                    }, 180);
+                                  }}
+                                >
+                                  {hoveredLikePostId === item.id && (
+                                    <div className="absolute bottom-full left-0 mb-2 z-30 flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-1.5 shadow-xl ring-1 ring-black/5 animate-fade-in">
+                                      {POST_REACTION_EMOJIS.map((emoji) => (
+                                        <button
+                                          key={emoji}
+                                          type="button"
+                                          onClick={() => handleTogglePostReaction(item, emoji)}
+                                          className={`flex h-8 w-8 items-center justify-center rounded-full text-lg transition hover:scale-125 hover:bg-slate-100 active:scale-95 ${
+                                            userReaction === emoji ? 'bg-brand-50 ring-1 ring-brand-200' : ''
+                                          }`}
+                                          title={`React with ${emoji}`}
+                                        >
+                                          {emoji}
+                                        </button>
+                                      ))}
                                     </div>
-                                    <p className="mt-1 text-slate-700 leading-relaxed font-normal">
-                                      {w.message}
-                                    </p>
-                                  </div>
+                                  )}
+
+                                  <button
+                                    type="button"
+                                    onClick={() => handleTogglePostReaction(item, userReaction || '👍')}
+                                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                                      userReaction
+                                        ? 'bg-brand-50 text-brand-700 border border-brand-200'
+                                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent'
+                                    }`}
+                                  >
+                                    {userReaction ? (
+                                      <span className="text-sm leading-none">{userReaction}</span>
+                                    ) : (
+                                      <ThumbsUp className="h-3.5 w-3.5" />
+                                    )}
+                                    <span>{userReaction ? 'Liked' : 'Like'}</span>
+                                  </button>
                                 </div>
 
                                 <button
-                                  onClick={() => handleLikeWish(item.id, w.id)}
-                                  className="flex items-center gap-1 text-[11px] text-rose-500 hover:text-rose-600 font-semibold shrink-0 p-1 rounded-md hover:bg-rose-50 transition"
-                                  title="Like this wish"
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenCommentBoxes((prev) => ({
+                                      ...prev,
+                                      [item.id]: !prev[item.id],
+                                    }));
+                                  }}
+                                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                                    isCommentBoxOpen
+                                      ? 'bg-slate-100 text-slate-900'
+                                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                                  }`}
                                 >
-                                  <Heart className="h-3.5 w-3.5 fill-rose-500" />
-                                  <span>{w.likes || 1}</span>
+                                  <MessageSquare className="h-3.5 w-3.5" />
+                                  <span>Comment</span>
                                 </button>
                               </div>
-                            ))}
+
+                              {/* Right: Live Reaction & Clickable Comment Counts */}
+                              <div className="flex items-center gap-2 text-[11px] font-medium text-slate-500">
+                                {reactionCount > 0 && (
+                                  <span className="inline-flex items-center gap-1 text-slate-600">
+                                    <span>{displayEmoji}</span>
+                                    <span>
+                                      {reactionCount} reaction{reactionCount === 1 ? '' : 's'}
+                                    </span>
+                                  </span>
+                                )}
+                                {reactionCount > 0 && <span>•</span>}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedCommentsPosts((prev) => ({
+                                      ...prev,
+                                      [item.id]: !prev[item.id],
+                                    }))
+                                  }
+                                  className="font-semibold text-slate-600 hover:text-brand-700 hover:underline transition"
+                                >
+                                  {commentCount} Comment{commentCount === 1 ? '' : 's'}
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* Collapsible Comment Input Box (Opens when clicking Comment) */}
+                            {isCommentBoxOpen && (
+                              <div className="flex items-center gap-2.5 pt-1 animate-fade-in">
+                                <img
+                                  src={activeUser?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'}
+                                  alt={activeUser?.name || 'User'}
+                                  className="h-8 w-8 rounded-full object-cover ring-1 ring-slate-200 shrink-0 bg-slate-100"
+                                />
+                                <div className="relative flex-1">
+                                  <input
+                                    ref={(el) => {
+                                      if (el) wishInputRefs.current[item.id] = el;
+                                    }}
+                                    type="text"
+                                    placeholder="Write your comment here... Press ENTER to submit."
+                                    value={activeWishInput[item.id] || ''}
+                                    onChange={(e) => setActiveWishInput({ ...activeWishInput, [item.id]: e.target.value })}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') handleSendWish(item.id);
+                                    }}
+                                    className="w-full rounded-full border border-slate-200 bg-white py-2 pl-4 pr-10 text-xs font-medium text-slate-800 placeholder:text-slate-400 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 transition"
+                                  />
+                                  <button
+                                    type="button"
+                                    data-emoji-trigger={item.id}
+                                    onClick={(e) => handleToggleEmojiPicker(item.id, e)}
+                                    aria-label="Insert emoji"
+                                    aria-expanded={openEmojiPostId === item.id}
+                                    title="Add celebration emoji"
+                                    className={`absolute right-2.5 top-1.5 rounded-full p-1 transition ${
+                                      openEmojiPostId === item.id
+                                        ? 'bg-brand-50 text-brand-600'
+                                        : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600'
+                                    }`}
+                                  >
+                                    <Smile className="h-4 w-4" />
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Wish Sent Alert Toast */}
+                            {wishSentNotification === item.id && (
+                              <div className="flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 p-2 text-xs font-semibold text-emerald-800 animate-fade-in">
+                                <Sparkles className="h-4 w-4 text-emerald-600" />
+                                <span>Your comment has been posted! 🎉</span>
+                              </div>
+                            )}
+
+                            {/* Collapsible Comments List (Opens when clicking X Comments) */}
+                            {isCommentsExpanded && (
+                              <div className="pt-2 border-t border-slate-100 space-y-2 animate-fade-in">
+                                {commentCount === 0 ? (
+                                  <p className="py-2 text-center text-xs text-slate-400 italic">
+                                    Be the first person to comment
+                                  </p>
+                                ) : (
+                                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                                    {item.wishes.map((w) => (
+                                      <div
+                                        key={w.id}
+                                        className="flex items-start justify-between gap-2.5 rounded-xl bg-white/90 border border-slate-100 p-2.5 text-xs shadow-2xs"
+                                      >
+                                        <div className="flex items-start gap-2.5">
+                                          <img
+                                            src={w.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'}
+                                            alt={w.from}
+                                            className="h-7 w-7 rounded-full object-cover ring-1 ring-slate-200 shrink-0 mt-0.5 bg-slate-100"
+                                          />
+                                          <div>
+                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                              <span className="font-bold text-slate-900">{w.from}</span>
+                                              <span className="text-[10px] text-slate-400">({w.role})</span>
+                                              <span className="text-[10px] text-slate-400">• {w.time}</span>
+                                            </div>
+                                            <p className="mt-1 text-slate-700 leading-relaxed font-normal">
+                                              {w.message}
+                                            </p>
+                                          </div>
+                                        </div>
+
+                                        <button
+                                          type="button"
+                                          onClick={() => handleLikeWish(item.id, w.id)}
+                                          className="flex items-center gap-1 text-[11px] text-rose-500 hover:text-rose-600 font-semibold shrink-0 p-1 rounded-md hover:bg-rose-50 transition"
+                                          title="Like this comment"
+                                        >
+                                          <Heart className="h-3.5 w-3.5 fill-rose-500" />
+                                          <span>{w.likes || 0}</span>
+                                        </button>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            )}
                           </div>
-                        </div>
-                      )}
+                        );
+                      })()}
                     </div>
                   );
                 })
