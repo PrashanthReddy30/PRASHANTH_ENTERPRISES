@@ -31,7 +31,8 @@ import {
   FileText,
   X,
   Eye,
-  Download
+  Download,
+  ThumbsUp
 } from 'lucide-react';
 import { 
   currentUser, 
@@ -51,7 +52,10 @@ import {
   arrayUnion,
   arrayRemove,
   increment,
+  deleteField,
 } from 'firebase/firestore';
+
+const POST_REACTION_EMOJIS = ['👍', '😊', '❤️', '👏', '💡', '💭'];
 
 function getDeterministicPostId(item) {
   const empKey = String(item?.employeeId || item?.employeeName || item?.id || 'emp')
@@ -215,6 +219,11 @@ export function Home() {
 
   const [celebrations, setCelebrations] = useState(initialData);
   const [firestoreWishesByPost, setFirestoreWishesByPost] = useState({});
+  const [postReactionsByPost, setPostReactionsByPost] = useState({});
+  const [openCommentBoxes, setOpenCommentBoxes] = useState({});
+  const [expandedCommentsPosts, setExpandedCommentsPosts] = useState({});
+  const [hoveredLikePostId, setHoveredLikePostId] = useState(null);
+  const likeHoverTimeoutRef = useRef(null);
   const [wishErrorToast, setWishErrorToast] = useState(null);
   const [celebrationFilter, setCelebrationFilter] = useState('all');
   const [activeWishInput, setActiveWishInput] = useState({});
@@ -327,6 +336,26 @@ export function Home() {
         console.error('[Wishes & Celebrations] Failed to subscribe to celebrationWishes:', err);
         setWishErrorToast('Unable to load live celebration wishes from Firestore.');
         setTimeout(() => setWishErrorToast(null), 4000);
+      }
+    );
+    return () => unsub();
+  }, []);
+
+  // Real-time onSnapshot subscription for celebrationReactions collection
+  useEffect(() => {
+    if (!isFirebaseConfigured() || !db) return;
+    const unsub = onSnapshot(
+      collection(db, 'celebrationReactions'),
+      (snapshot) => {
+        const map = {};
+        snapshot.forEach((docSnap) => {
+          const data = docSnap.data() || {};
+          map[docSnap.id] = data.reactions || {};
+        });
+        setPostReactionsByPost(map);
+      },
+      (err) => {
+        console.error('[Wishes & Celebrations] Failed to subscribe to celebrationReactions:', err);
       }
     );
     return () => unsub();
@@ -487,8 +516,9 @@ export function Home() {
       }
     } catch (_) {}
 
-    // Clear input & close emoji picker
+    // Clear input, expand comments list & close emoji picker
     setActiveWishInput(prev => ({ ...prev, [celebrationId]: '' }));
+    setExpandedCommentsPosts(prev => ({ ...prev, [celebrationId]: true }));
     if (openEmojiPostId === celebrationId) {
       setOpenEmojiPostId(null);
     }
@@ -546,6 +576,45 @@ export function Home() {
         hrmStore.likeCelebrationWish(celebrationId, activeUser.id, activeUser.name);
       }
     } catch (_) {}
+  };
+
+  const handleTogglePostReaction = async (item, emoji) => {
+    const postId = item.postId || getDeterministicPostId(item);
+    const userId = activeUser?.id || 'guest';
+    const currentReactions = postReactionsByPost[postId] || {};
+    const existingReaction = currentReactions[userId];
+    const isRemoving = existingReaction === emoji;
+
+    // Optimistic update
+    setPostReactionsByPost((prev) => {
+      const nextForPost = { ...(prev[postId] || {}) };
+      if (isRemoving) {
+        delete nextForPost[userId];
+      } else {
+        nextForPost[userId] = emoji;
+      }
+      return { ...prev, [postId]: nextForPost };
+    });
+    setHoveredLikePostId(null);
+
+    if (isFirebaseConfigured() && db) {
+      try {
+        await setDoc(
+          doc(db, 'celebrationReactions', postId),
+          {
+            reactions: {
+              [userId]: isRemoving ? deleteField() : emoji,
+            },
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+      } catch (err) {
+        console.error('[Wishes & Celebrations] Failed to save reaction to Firestore:', err);
+        setWishErrorToast('Failed to save your reaction to Firestore.');
+        setTimeout(() => setWishErrorToast(null), 4000);
+      }
+    }
   };
 
   const celebrationsWithFirestoreWishes = celebrations.map((item) => {
