@@ -59,6 +59,7 @@ function AppRoutes() {
   const { isInitializing, initStage, initProgress, initError, retryInitialization, resetToSafeSession } = useAuth();
   const [showOverlay, setShowOverlay] = useState(true);
   const [isExitingOverlay, setIsExitingOverlay] = useState(false);
+  const [hasEntered, setHasEntered] = useState(false);
   const [appReadyToMount, setAppReadyToMount] = useState(false);
 
   // Hand off seamlessly from the HTML-level preloader to React's PELoadingScreen
@@ -76,6 +77,7 @@ function AppRoutes() {
     if (initError) {
       setShowOverlay(true);
       setIsExitingOverlay(false);
+      setHasEntered(false);
       setAppReadyToMount(false);
       return;
     }
@@ -83,14 +85,11 @@ function AppRoutes() {
     if (isInitializing) {
       setShowOverlay(true);
       setIsExitingOverlay(false);
+      setHasEntered(false);
       setAppReadyToMount(false);
       return;
     }
 
-    // Initialization & 5s 100% progress are both complete:
-    // 1. Mount authorized app underneath while PE 100% state holds briefly (160ms)
-    // 2. Fade out PE overlay (400ms) as Home/Dashboard fades in with 10px upward glide (500ms)
-    // 3. Unmount overlay cleanly
     const reducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -99,6 +98,7 @@ function AppRoutes() {
 
     if (reducedMotion) {
       setIsExitingOverlay(true);
+      setHasEntered(true);
       setShowOverlay(false);
       return;
     }
@@ -109,6 +109,7 @@ function AppRoutes() {
 
     const unmountTimer = setTimeout(() => {
       setShowOverlay(false);
+      setHasEntered(true);
     }, 580);
 
     return () => {
@@ -120,7 +121,7 @@ function AppRoutes() {
   return (
     <>
       {appReadyToMount && !initError && (
-        <div className={isExitingOverlay ? 'pe-home-enter' : 'opacity-0 pointer-events-none'}>
+        <div className={hasEntered ? '' : isExitingOverlay ? 'pe-home-enter' : 'opacity-0 pointer-events-none'}>
           <BrowserRouter>
         <Routes>
           {/* Public / Standalone Candidate Self-Service Onboarding Portal */}
