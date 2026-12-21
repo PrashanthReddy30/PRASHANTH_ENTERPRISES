@@ -377,17 +377,6 @@ export function MyProfile() {
       ? 'Global Admin'
       : liveEmployee?.roleTier || liveEmployee?.systemRole || 'Employee';
 
-  // Close Document Preview modal on Escape key
-  useEffect(() => {
-    if (!previewDoc) return;
-    const onEsc = (e) => {
-      if (e.key === 'Escape') setPreviewDoc(null);
-    };
-    window.addEventListener('keydown', onEsc);
-    return () => window.removeEventListener('keydown', onEsc);
-  }, [previewDoc]);
-
-  // Document Preview Modal (Portaled to document.body)
   return (
     <div className="space-y-6 animate-fade-in">
       {toast && (
@@ -481,18 +470,7 @@ export function MyProfile() {
           {PROFILE_TABS.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
-            // Close Document Preview modal on Escape key
-  useEffect(() => {
-    if (!previewDoc) return;
-    const onEsc = (e) => {
-      if (e.key === 'Escape') setPreviewDoc(null);
-    };
-    window.addEventListener('keydown', onEsc);
-    return () => window.removeEventListener('keydown', onEsc);
-  }, [previewDoc]);
-
-  // Document Preview Modal (Portaled to document.body)
-  return (
+            return (
               <button
                 key={tab.id}
                 type="button"
@@ -986,18 +964,7 @@ export function MyProfile() {
               const docStatus = docItem.status || docItem.verificationStatus || 'Pending';
               const isVerified = docStatus === 'Verified';
               const isRejected = docStatus === 'Rejected';
-              // Close Document Preview modal on Escape key
-  useEffect(() => {
-    if (!previewDoc) return;
-    const onEsc = (e) => {
-      if (e.key === 'Escape') setPreviewDoc(null);
-    };
-    window.addEventListener('keydown', onEsc);
-    return () => window.removeEventListener('keydown', onEsc);
-  }, [previewDoc]);
-
-  // Document Preview Modal (Portaled to document.body)
-  return (
+              return (
                 <div
                   key={docItem.id || idx}
                   className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5"
