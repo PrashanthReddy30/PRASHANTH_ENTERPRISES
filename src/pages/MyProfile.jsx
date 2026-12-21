@@ -1135,16 +1135,30 @@ export function MyProfile() {
         </div>
       )}
 
-      {/* Document Preview Modal */}
-      {previewDoc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
+      {/* Document Preview Modal (Rendered via createPortal to document.body) */}
+      {previewDoc && typeof document !== 'undefined' && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Document Preview"
+          onClick={() => setPreviewDoc(null)}
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4"
+          >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">{previewDoc.category}</h3>
                 <p className="text-xs text-slate-500">{previewDoc.documentName}</p>
               </div>
-              <button type="button" onClick={() => setPreviewDoc(null)} className="p-1 text-slate-400 hover:text-slate-700">
+              <button
+                type="button"
+                onClick={() => setPreviewDoc(null)}
+                aria-label="Close document preview"
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -1173,7 +1187,8 @@ export function MyProfile() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
