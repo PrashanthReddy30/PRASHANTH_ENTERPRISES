@@ -377,6 +377,15 @@ export function MyProfile() {
       ? 'Global Admin'
       : liveEmployee?.roleTier || liveEmployee?.systemRole || 'Employee';
 
+  useEffect(() => {
+    if (!previewDoc) return;
+    const onEsc = (e) => {
+      if (e.key === 'Escape') setPreviewDoc(null);
+    };
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  }, [previewDoc]);
+
   return (
     <div className="space-y-6 animate-fade-in">
       {toast && (
