@@ -57,6 +57,13 @@ import {
 
 const POST_REACTION_EMOJIS = ['👍', '😊', '❤️', '👏', '💡', '💭'];
 
+function getLocalTimeGreeting() {
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 12) return 'Good morning';
+  if (hour >= 12 && hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
 function getDeterministicPostId(item) {
   const empKey = String(item?.employeeId || item?.employeeName || item?.id || 'emp')
     .trim()
@@ -232,6 +239,15 @@ export function Home() {
   const [showHolidayModal, setShowHolidayModal] = useState(false);
   const [selectedPosterModal, setSelectedPosterModal] = useState(null);
   const [showAllCelebrationsModal, setShowAllCelebrationsModal] = useState(false);
+  const [greeting, setGreeting] = useState(() => getLocalTimeGreeting());
+
+  // Auto-update greeting every 60 seconds
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setGreeting(getLocalTimeGreeting());
+    }, 60000);
+    return () => clearInterval(timer);
+  }, []);
   const [openEmojiPostId, setOpenEmojiPostId] = useState(null);
   const [emojiAnchorRect, setEmojiAnchorRect] = useState(null);
   const wishInputRefs = useRef({});
@@ -676,7 +692,7 @@ export function Home() {
       <div className="rounded-xl bg-brand-900 px-5 py-3.5 sm:px-6 sm:py-4 text-white shadow-xs border border-brand-800/80">
         <div className="flex items-center">
           <h1 className="text-lg sm:text-xl font-bold tracking-tight leading-snug">
-            Good morning, {activeUser?.name || 'Prashanth Reddy'}!
+            {greeting}, {activeUser?.name || 'Prashanth Reddy'}!
           </h1>
         </div>
       </div>
