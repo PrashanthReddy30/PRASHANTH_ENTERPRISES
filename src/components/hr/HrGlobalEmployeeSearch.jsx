@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { 
   Search, 
   X, 
@@ -52,6 +53,7 @@ function renderHighlightedName(name, rawQuery) {
  */
 export function HrGlobalEmployeeSearch({ isMobile = false }) {
   const { currentUser, permissions } = useAuth();
+  const location = useLocation();
   const searchAccess = permissions?.isGlobalAdmin ? 'Full' : (permissions?.roleRow?.searchAccess || 'Basic');
 
   const [query, setQuery] = useState('');
@@ -193,9 +195,25 @@ export function HrGlobalEmployeeSearch({ isMobile = false }) {
     }
   };
 
-  const handleSelectEmployee = (suggestion) => {
-    inputRef.current?.blur();
+  // Reset search input and dropdown automatically on route changes
+  useEffect(() => {
+    requestIdRef.current += 1;
+    setQuery('');
+    setSuggestions([]);
+    setTotalMatched(0);
     setIsOpen(false);
+    setSelectedIndex(-1);
+    inputRef.current?.blur();
+  }, [location.pathname]);
+
+  const handleSelectEmployee = (suggestion) => {
+    requestIdRef.current += 1;
+    setQuery('');
+    setSuggestions([]);
+    setTotalMatched(0);
+    setIsOpen(false);
+    setSelectedIndex(-1);
+    inputRef.current?.blur();
     setSelectedEmployeeForCard(suggestion.raw || suggestion);
   };
 
